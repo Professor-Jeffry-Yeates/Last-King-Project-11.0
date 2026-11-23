@@ -63,6 +63,8 @@ from CoffeeBean import TextBox as _TextBox
 from CoffeeBean import LabelFrame as _LabelFrame
 from CoffeeBean import Frame as _Frame
 from CoffeeBean import ComboBox as _ComboBox
+from CoffeeBean import Label
+from GifInterface import GifInterface
 import CoffeeColors
 import time, os, math, threading, sys
 from threading import Timer, Barrier
@@ -567,6 +569,7 @@ class Canvas():
         self.items = dict() # Dictionary of created objects
         self.design = dict() # List of designs
         self.keyEventDictionary = dict() # Dictionary of all event handlers
+        self.keyReleaseDictionary = dict() 
         self.keyPressActive = False
         self.keyReleaseActive = False
         self.millisecondsDelay = 20
@@ -818,6 +821,7 @@ class Canvas():
         elif keyPress.useRelease:
             keyPress.ready = releaseSelected
         if keyPress.ready: self.inputsActive = True
+
     def checkKeyInputs(self):
         """Identify a function associated with a keypress and run its function(s).
         Check first for a character or key symbol (like Left for the left arrow)"""
@@ -862,7 +866,24 @@ class Canvas():
             if not self.keyReleaseActive:
                 self.root.bind('<KeyRelease>', self.keyPressDispatcher)
                 self.keyReleaseActive = True
-  
+    
+    def keyReleaseFunction(self, event):
+        self.keyPressDispatcher(event)
+        if ( function := self.keyReleaseDictionary.get(event.keysym,False) ):
+            function(self, event)
+
+    def keyContinuousUntilReleaseFunctions( self, letter, pressDown, release):
+        """Bind an action to a continuous key press and then upon its release.  The action is a function."""
+        if self.bindingAllowed:
+            self.keyEventDictionary[letter] = KeySelect(letter, 'Continuous', pressDown)
+            self.keyReleaseDictionary[letter] = release
+            if not self.keyPressActive:
+                self.root.bind('<KeyPress>', self.keyPressDispatcher)
+                self.keyPressActive = True
+            if not self.keyReleaseActive:
+                self.root.bind('<KeyRelease>', self.keyReleaseFunction)
+                self.keyReleaseActive = True
+
     # Utilities for checking clicks and keystrokes
     def _onKey(self, event):
         """ Binding on keystroke when normal binding is not allowed"""
@@ -1869,7 +1890,343 @@ class ActionInterface():
         self.dragInfo = None 
         if self.dragActive:
             self.dragInfo = DragInfoClass(self, dictionary)
-            
+
+class GifInterface():
+    """ Interface / Mixin to add GIF functionality to a class
+    Requires a GenericObject class and its functions
+    """
+    def __init__(self, parent, *args, **kwargs):
+        self.gifCurrentState = kwargs.pop("gifstate", 'start') # When initialized, what to do by default
+        self.initialRotation = kwargs.pop("rotation", 0.0) # Any initial rotation
+        self.useFloatRotation = kwargs.pop("floatRotation", False) # Allow decimal rotation values not just integers as float
+        self.rotationIncrement = abs(kwargs.pop("rotationIncrement", 1.0)) # Default increment used by plus and minus rotation functions
+        self.currentRotation = 0.0 # Current rotation
+        self.root = parent.window.root
+        self.gifFrames: list[tk.PhotoImage] = [] # Displayed frames
+        self.originalGifImage = [] # Original frames used for rotation
+        self.originalGifReady = False # Original frames have data (lazy)
+        self.gifIndex = 0 # Current frame
+        self._GIF_ZERO_DELAY_MS = 100
+        self.singleFrame = False # GIF is a single fram, so no animation
+        self.displayFunction = None # Holds the display function for the GIF, either for a label or a canvas
+        self.schedule = False # Whether to schedule the next frame or not
+        self.gifStopAtEnd = False # Whether to stop at the end of the sequence or not
+        # Uses states to control the GIF animation, and a dictionary to map states to functions
+        self.gifStates = ["start", "pause", "stop", "reset", "resume", "hide", "show", "unhide"]
+        self.gifActionDictionary = dict(
+            start=self.GifStart,
+            pause=self.GifPause,
+            stop=self.GifStopAtSequenceEnd,
+            reset=self.GifStopAndReset,
+            resume=self.GifResume,
+            hide=self.GifHide,
+            show=self.GifShowSequence,
+            unhide=self.GifUnhide
+        )
+
+    ## Used for general GIF functionality
+    def GifLabelDisplayFunction(self):
+        self.widget.configure(image=self.gifFrames[self.gifIndex])
+    def GifImageDisplayFunction(self):
+        self.reconfigure("image",self.gifFrames[self.gifIndex])
+
+    def GifImageSetup(self):
+        # Collect all the frames in a list. The PhotoImage objects must be kept alive, 
+        # or they will be garbage collected and the label will go blank.
+        self.displayFunction = self.GifImageDisplayFunction
+        self.GifFrameSetup()
+
+    def GifLabelSetup(self):
+        # Collect all the frames in a list. The PhotoImage objects must be kept alive, 
+        # or they will be garbage collected and the label will go blank.
+        self.displayFunction = self.GifLabelDisplayFunction
+        self.GifFrameSetup()
+                
+    def GifDelaySetup(self):
+        # Determine delay information from frames
+        self.numberOfFrames = len(self.gifFrames)
+        self.singleFrame = self.numberOfFrames == 1
+        path = Path.from_uri("file:///"+self.fullPath)
+        self.delays = self.GifFrame_delays_ms(path)
+        if len(self.delays) < len(self.gifFrames):
+            self.delays.extend([self._GIF_ZERO_DELAY_MS] * (len(self.gifFrames) - len(self.delays)))
+        else:
+            self.delays = self.delays[: len(self.gifFrames)] 
+    
+    def GifFrameSetup(self):
+        self.gifIndex = 0 # First frame
+        frame_index = 0
+        self.gifFrames.clear()
+        while True:
+            try:
+                frame = tk.PhotoImage( file=str(self.fullPath), format=f"gif -index {frame_index}", )
+            except tk.TclError:
+                break
+            self.gifFrames.append(frame)
+            frame_index += 1
+        if not self.gifFrames:
+            raise tk.TclError(f"Cannot read GIF:\n{self.fullPath}")
+        else:
+            self.GifDelaySetup()
+            self.rotateGifToDegree(self.initialRotation)
+            if self.gifCurrentState == 'start':
+                self.GifStart()
+
+    def GifDisplayAndStartup(self, schedule=None):
+        if schedule is not None: self.schedule = schedule
+        self._after_id: str | None = None
+        self.displayFunction()
+        if not self.singleFrame:
+            self.gifIndex += 1
+            if self.gifIndex >= self.numberOfFrames: 
+                self.gifIndex = 0
+        if self.schedule: self.GifSchedule()
+
+    def GifSchedule(self) -> None:
+        if self.singleFrame: 
+            self._after_id = None
+        else:
+            self._after_id = self.root.after(self.delays[self.gifIndex], self.GifAdvanceAndReschedule)
+
+    def GifAdvanceAndReschedule(self) -> None:
+        if self.singleFrame: return
+        self._after_id = None
+        self.gifIndex += 1
+        if self.gifIndex >= self.numberOfFrames: 
+            self.gifIndex = 0
+            if self.gifStopAtEnd:
+                self.gifStopAtEnd = False
+                self.schedule = False
+                return
+        try: # Can error if updating the label at the same time
+            self.displayFunction()
+        except:
+            pass
+        if self.schedule: self.GifSchedule()
+
+    def GifFrame_delays_ms(self, path: Path) -> list[int]:
+        """Return one delay in milliseconds for each image in a GIF file.
+
+        Graphic Control Extension delays are stored in centiseconds. A delay of
+        0 is treated as 100 ms, which is what most viewers do.
+        """
+        data = path.read_bytes()
+        if len(data) < 13 or data[:6] not in (b"GIF87a", b"GIF89a"):
+            raise ValueError(f"Not a GIF file:\n{path}")
+
+        packed = data[10]
+        color_table = 3 * (2 ** ((packed & 0x07) + 1)) if packed & 0x80 else 0
+        index = 13 + color_table
+        delays: list[int] = []
+        pending_ms: int | None = None
+
+        while index < len(data):
+            marker = data[index]
+            if marker == 0x3B:
+                break
+            if marker == 0x21:
+                index, pending_ms = self.GifRead_extension(data, index, path, pending_ms)
+                continue
+            if marker == 0x2C:
+                delays.append(self._GIF_ZERO_DELAY_MS if pending_ms is None else pending_ms)
+                pending_ms = None
+                index = self.GifSkip_image(data, index, path)
+                continue
+            raise ValueError(f"Cannot read GIF:\n{path}")
+
+        if not delays:
+            raise ValueError(f"GIF has no frames:\n{path}")
+        return delays
+
+    def GifRead_extension( self, 
+        data: bytes, index: int, path: Path, pending_ms: int | None ) -> tuple[int, int | None]:
+        if index + 2 > len(data):
+            raise ValueError(f"Cannot read GIF:\n{path}")
+        label = data[index + 1]
+        index += 2
+        if label == 0xF9:
+            if index >= len(data):
+                raise ValueError(f"Cannot read GIF:\n{path}")
+            block_size = data[index]
+            block = self.GifTake(data, index + 1, block_size, path)
+            delay_cs = int.from_bytes(block[1:3], "little") if len(block) >= 3 else 0
+            pending_ms = delay_cs * 10 or self._GIF_ZERO_DELAY_MS
+            index += 1 + block_size
+            if index < len(data) and data[index] == 0:
+                index += 1
+            return index, pending_ms
+
+        while True:
+            if index >= len(data):
+                raise ValueError(f"Cannot read GIF:\n{path}")
+            block_size = data[index]
+            index += 1
+            if block_size == 0:
+                return index, pending_ms
+            self.GifTake(data, index, block_size, path)
+            index += block_size
+
+    def GifSkip_image(self, data: bytes, index: int, path: Path) -> int:
+        if index + 10 > len(data):
+            raise ValueError(f"Cannot read GIF:\n{path}")
+        packed = data[index + 9]
+        index += 10
+        if packed & 0x80:
+            index += 3 * (2 ** ((packed & 0x07) + 1))
+        if index >= len(data):
+            raise ValueError(f"Cannot read GIF:\n{path}")
+        index += 1  # LZW minimum code size
+        while True:
+            if index >= len(data):
+                raise ValueError(f"Cannot read GIF:\n{path}")
+            block_size = data[index]
+            index += 1
+            if block_size == 0:
+                return index
+            index += block_size
+
+    def GifTake(self, data: bytes, index: int, size: int, path: Path) -> bytes:
+        end = index + size
+        if end > len(data):
+            raise ValueError(f"Cannot read GIF:\n{path}")
+        return data[index:end]
+
+    ##################################################
+    # Specific commands to control the GIF animation
+    def GifStart(self, *args) -> None:
+        """Start the animation from its current frame"""
+        if not self.visible:
+            self.unhide()
+        if self.singleFrame: 
+            self.displayFunction()
+        else:
+            self.GifDisplayAndStartup(schedule=True)
+
+    def GifPause(self, *args) -> None:
+        """Pause the animation where it is currently paused, restart at the next frame."""
+        if self.singleFrame: return
+        self.schedule = False
+        if self._after_id is not None:
+            self.root.after_cancel(self._after_id)
+            self._after_id = None
+
+    def GifStopAtSequenceEnd(self, *args) -> None:
+        """Stop the animation once its reached its last frame, set up to start at the first frame."""
+        if self.singleFrame: return
+        self.gifStopAtEnd = True
+
+    def GifClose(self, *args) -> None:
+        self.GifPause()
+        self.root.destroy()
+
+    def GifStopAndReset(self, *args) -> None:
+        """Halt the animation at its current frame, set up to start at the beginning frame."""
+        if self.singleFrame: return
+        if self.visible:
+            self.GifPause()
+            self.gifIndex = 0
+
+    def GifResume(self, *args) -> None:
+        """Continue the animation from its current frame. Unhide if visible."""
+        if self.singleFrame: return
+        if not self.visible:
+            self.GifUnhide()
+        self.GifDisplayAndStartup(schedule=True)
+
+    def GifHide(self, *args) -> None:
+        """If not visible, stop at the last frame and hide the window title bar, set up to start at the first frame."""
+        if self.visible:
+            self.GifStopAtSequenceEnd()
+            self.hide()
+
+    def GifShowSequence(self, *args) -> None:
+        """Show at the current of frame with no movement, set up to start at the next frame. Unhide if visible.
+        If directly called, the argument is the sequence number to display, if it is viable"""
+        if self.singleFrame: return
+        if not self.visible:
+            self.unhide()
+        self.GifPause()
+        self.gifIndex = 0
+        if len(args) > 0:
+            if isinstance(args[0], int):
+                if 0 <= args[0] < len(self.gifFrames):
+                    self.gifIndex = args[0]
+        self.displayFunction()
+
+    def GifUnhide(self, *args) -> None:
+        """Unhide if visible at the current frame the window, set up to start at the next frame."""
+        if not self.visible:
+            self.unhide()
+            self.GifResume()
+
+    def GifState(self, state: str, *args) -> None:
+        """Set the state of the GIF animation."""
+        if self.singleFrame: return
+        GifState = state.lower()
+        if GifState in self.gifActionDictionary:
+            self.gifCurrentState = GifState
+            action = self.gifActionDictionary.get(GifState)
+            if action:
+                action()
+
+    def GifRotatePlus(self, degrees: float | None, *args) -> None:
+        """Rotate the graphic by a positive degree (if rotation is allowed)."""
+        useDegrees = degrees if isinstance(degrees,float) else self.rotationIncrement
+        useDegrees = abs(useDegrees)
+        self.rotateGifByDegree(useDegrees)
+
+    def GifRotateMinus(self, degrees: float | None, *args) -> None:
+        """Rotate the graphic by a positive degree (if rotation is allowed)."""
+        useDegrees = degrees if isinstance(degrees,float) else self.rotationIncrement
+        useDegrees = -abs(useDegrees)
+        self.rotateGifByDegree(useDegrees)
+    
+    # Overload the rotate method to rotate all frames of the GIF if rotation is allowed
+    def rotateGifByDegree(self, degrees: float, *args) -> None:
+        """Rotate the graphic by the specified degree."""
+        if PIL_available and degrees != 0.0:
+
+            useDegrees = degrees
+            if not self.useFloatRotation:
+                useDegrees = float(int(useDegrees))
+            useDegrees += self.currentRotation
+            self.rotateGifToDegree(useDegrees)
+
+    # Actual function to rotate based on a degree and the original frames modified
+    def rotateGifToDegree(self, degrees: float, *args) -> None:
+        """Rotate the graphic to the specified degree.
+        The image will rotate within its box, so if the box is too small, the image is cutoff."""
+        if PIL_available and degrees != self.currentRotation:
+            schedule = self.schedule
+            self.GifPause()
+
+            useDegrees = degrees
+            if not self.useFloatRotation:
+                useDegrees = float(int(useDegrees))
+            self.currentRotation = useDegrees
+
+            while self.currentRotation < 0.0 or self.currentRotation > 360.0:
+                if self.currentRotation < 0.0:
+                    self.currentRotation += 360.0
+                elif self.currentRotation > 360.0:
+                    self.currentRotation -= 360.0
+    
+            if not self.originalGifReady:
+                self.originalGifImage.clear()
+                for frame in self.gifFrames:
+                    self.originalGifImage.append(ImageTk.getimage(frame))
+                self.originalGifReady = True
+
+            for item in range(len(self.gifFrames)):
+                image = self.originalGifImage[item]
+                newPILImage = image.rotate(self.currentRotation)
+                self.gifFrames[item] = ImageTk.PhotoImage(newPILImage)
+            self.GifDisplayAndStartup(schedule=schedule)
+
+    #Overload Image.rotate as all frames must be rotated.
+    def rotate(self, cc_degrees, useCurrent=False):
+        self.rotateGifToDegree(cc_degrees)
+
 class Pixel(GenericObject):
     """A Pixel is a single point (a line with 1 width and 1 length) with a fill color.
     Use example: point = Pixel(canvas, (100,100). fill="red")
@@ -3196,20 +3553,20 @@ class Image(GenericObject):
         self.file = self.configuration['file'] if 'file' in self.configuration else ""
         self.path = self.configuration['path'] if 'path' in self.configuration else "" # CWD if none
         self.fullPath = self.setPathToImageFile()
+        self.image = None
+        self.img = None
+        self.imageWidth = 0
+        self.imageHeight = 0
+        self.rotation = 0.0
         if self.fullPath is None:
-            self.img = None
             self.image = self.configuration['image'] if 'image' in self.configuration else None
         elif canvas.usePIL:
             self.img = PILImage.open(self.fullPath)
             self.image = ImageTk.PhotoImage(self.img) # self.image = tk.PhotoImage(file=self.fullPath)
         else:
-            self.img = None
             self.image = tk.PhotoImage(file=self.fullPath)
         self.initializeShape(Image.defaultParameters, Image.allowedParameters)
-        if self.image is None:
-            self.imageWidth = 0
-            self.imageHeight = 0
-        else:
+        if self.image is not None:
             self.imageWidth = self.image.width()
             self.imageHeight = self.image.height()
 
@@ -3289,6 +3646,7 @@ class Image(GenericObject):
             if useCurrent: self.img = newImage
             selfPhotoImage = ImageTk.PhotoImage(newImage)
             self.updateImage(selfPhotoImage)
+            self.rotation = cc_degrees
         
     def removeBackground(self, removeBlack=True, useCurrent=False):
         if self.canvas.usePIL:
@@ -3495,7 +3853,7 @@ class SmartCanvasEntry(CanvasTextEntry, ActionInterface):
         super().__init__(canvas, *args, **kwargs)
         ActionInterface.__init__(self, canvas, kwargs)
  
-class GifImage(SmartImage):
+class GifImage(SmartImage, GifInterface):
     """An Image is a picture (based on a full url) with a modifiable size and anchor.  
     Anchor determines 2D justication.
     Example for anchor: anchor=tk.NW, anchor=tk.CENTER, anchor=tk.SW   Note these are actually text values
@@ -3522,292 +3880,33 @@ class GifImage(SmartImage):
     defaultParameters = dict(anchor=tk.CENTER)
     allowedParameters = ['anchor','state','tags','width','height']
 
-    def __init__(self, canvas, *args, **kwargs):
-        self.currentState = kwargs.pop("state", 'start')
-        super().__init__(self, canvas, *args, **kwargs)
+    def __init__(self, parent, *dictionaries, **dictionary) -> None:
+        super().__init__(parent, *dictionaries, **dictionary)
+        GifInterface.__init__(self, parent, **dictionary)
+        self.GifImageSetup()
 
-        self.root = self.window.root # root
-        self.frames: list[tk.PhotoImage] = []
-        self.index = 0 # Current frame
-        self.rotation = 0.0
-        self._ZERO_DELAY_MS = 100
-        self.hidden = False
-        self.displayed = False
-        self.states = ["start", "pause", "stop", "halt", "resume", "hide", "show", "unhide"]
-        self.actions = dict(
-            start=self.start,
-            pause=self.pause,
-            stop=self.stop,
-            halt=self.halt,
-            resume=self.resume,
-            hide=self.hide,
-            show=self.show,
-            unhide=self.unhide
-        )
-        self.GIFsetup()
-        if self.currentState == 'start':
-            self.start()
-
-    def GIFsetup(self):
-        # Collect all the frames in a list. The PhotoImage objects must be kept alive, 
-        # or they will be garbage collected and the label will go blank.
-        frame_index = 0
-        while True:
-            try:
-                frame = tk.PhotoImage( file=str(self.fullpath), format=f"gif -index {frame_index}", )
-            except tk.TclError:
-                break
-            self.frames.append(frame)
-            frame_index += 1
-        if not self.frames:
-            raise tk.TclError(f"Cannot read GIF:\n{self.fullpath}")
-
-        # Determine delay information
-        self.numberOfFrames = len(self.frames)
-        path = Path.from_uri("file:///"+self.fullpath)
-        self.delays = self.frame_delays_ms(path)
-        if len(self.delays) < len(self.frames):
-            self.delays.extend([self._ZERO_DELAY_MS] * (len(self.frames) - len(self.delays)))
-        else:
-            self.delays = self.delays[: len(self.frames)]
-
-    def displayAndStart(self, schedule=True):
-        # self.widget is the  tk.Label
-        self._after_id: str | None = None
-        self.displayed = True
-        #self.rotate(self.rotation)
-        if len(self.frames) > 1:
-            if schedule:self.schedule()
-
-    def schedule(self) -> None:
-        self._after_id = self.root.after(self.delays[self.index], self.advance)
-
-    def advance(self) -> None:
-        self._after_id = None
-        self.index += 1
-        if self.index >= self.numberOfFrames: self.index = 0
-        try:
-            self.widget.configure(image=self.frames[self.index])
-        except:
-            pass
-        self.schedule()
-
-    def close(self) -> None:
-        if self._after_id is not None:
-            self.root.after_cancel(self._after_id)
-            self._after_id = None
-        self.root.destroy()
-
-    def frame_delays_ms(self, path: Path) -> list[int]:
-        """Return one delay in milliseconds for each image in a GIF file.
-
-        Graphic Control Extension delays are stored in centiseconds. A delay of
-        0 is treated as 100 ms, which is what most viewers do.
-        """
-        data = path.read_bytes()
-        if len(data) < 13 or data[:6] not in (b"GIF87a", b"GIF89a"):
-            raise ValueError(f"Not a GIF file:\n{path}")
-
-        packed = data[10]
-        color_table = 3 * (2 ** ((packed & 0x07) + 1)) if packed & 0x80 else 0
-        index = 13 + color_table
-        delays: list[int] = []
-        pending_ms: int | None = None
-
-        while index < len(data):
-            marker = data[index]
-            if marker == 0x3B:
-                break
-            if marker == 0x21:
-                index, pending_ms = self.read_extension(data, index, path, pending_ms)
-                continue
-            if marker == 0x2C:
-                delays.append(self._ZERO_DELAY_MS if pending_ms is None else pending_ms)
-                pending_ms = None
-                index = self.skip_image(data, index, path)
-                continue
-            raise ValueError(f"Cannot read GIF:\n{path}")
-
-        if not delays:
-            raise ValueError(f"GIF has no frames:\n{path}")
-        return delays
-
-    def read_extension( self, 
-        data: bytes, index: int, path: Path, pending_ms: int | None ) -> tuple[int, int | None]:
-        if index + 2 > len(data):
-            raise ValueError(f"Cannot read GIF:\n{path}")
-        label = data[index + 1]
-        index += 2
-        if label == 0xF9:
-            if index >= len(data):
-                raise ValueError(f"Cannot read GIF:\n{path}")
-            block_size = data[index]
-            block = self.take(data, index + 1, block_size, path)
-            delay_cs = int.from_bytes(block[1:3], "little") if len(block) >= 3 else 0
-            pending_ms = delay_cs * 10 or self._ZERO_DELAY_MS
-            index += 1 + block_size
-            if index < len(data) and data[index] == 0:
-                index += 1
-            return index, pending_ms
-
-        while True:
-            if index >= len(data):
-                raise ValueError(f"Cannot read GIF:\n{path}")
-            block_size = data[index]
-            index += 1
-            if block_size == 0:
-                return index, pending_ms
-            self.take(data, index, block_size, path)
-            index += block_size
-
-    def skip_image(self, data: bytes, index: int, path: Path) -> int:
-        if index + 10 > len(data):
-            raise ValueError(f"Cannot read GIF:\n{path}")
-        packed = data[index + 9]
-        index += 10
-        if packed & 0x80:
-            index += 3 * (2 ** ((packed & 0x07) + 1))
-        if index >= len(data):
-            raise ValueError(f"Cannot read GIF:\n{path}")
-        index += 1  # LZW minimum code size
-        while True:
-            if index >= len(data):
-                raise ValueError(f"Cannot read GIF:\n{path}")
-            block_size = data[index]
-            index += 1
-            if block_size == 0:
-                return index
-            index += block_size
-
-    def take(self, data: bytes, index: int, size: int, path: Path) -> bytes:
-        end = index + size
-        if end > len(data):
-            raise ValueError(f"Cannot read GIF:\n{path}")
-        return data[index:end]
-
-    ##################################################
-    # Specific commands to control the GIF animation
-    def start(self, *args) -> None:
-        """Start the animation from its current or beginning frame. Unhide if hidden."""
-        if self.hidden:
-            self.unhide()
-        elif not self.displayed:
-            self.displayAndStart()
-        elif self._after_id is None:
-            self.index = 0
-            self.schedule()
-
-    def stop(self, *args) -> None:
-        """Stop the animation once its reached its last frame, set up to start at the first frame."""
-        if not self.hidden:
-            if not self.displayed:
-                self.displayAndStart(schedule=False)
-            if self._after_id is not None:
-                self.root.after_cancel(self._after_id)
-                self._after_id = None
-            self.index = 0
-            self.widget.configure(image=self.frames[self.index])
-
-    def halt(self, *args) -> None:
-        """Halt the animation at its current frame, set up to start at the beginning frame."""
-        if not self.hidden:
-            if not self.displayed:
-                self.displayAndStart(schedule=False)
-            if self._after_id is not None:
-                self.root.after_cancel(self._after_id)
-                self._after_id = None
-            self.index = 0
-            self.widget.configure(image=self.frames[self.index])
-
-    def pause(self, *args) -> None:
-        """Pause the animation where it is currently paused, set up to start at the next frame."""
-        if not self.hidden:
-            if not self.displayed:
-                self.displayAndStart(schedule=False)
-            if self._after_id is not None:
-                self.root.after_cancel(self._after_id)
-                self._after_id = None
-
-    def resume(self, *args) -> None:
-        """Continue the animation from its current frame. Unhide if hidden."""
-        if self.hidden:
-            self.unhide()
-        elif not self.displayed:
-            self.displayAndStart(schedule=False)
-        elif self._after_id is None:
-            self.schedule()
-
-    def hide(self, *args) -> None:
-        """If not hidden, stop at the current frame and hide the window title bar, set up to start at the next frame."""
-        if not self.hidden:
-            self.hidden = True
-            if self._after_id is not None:
-                self.root.after_cancel(self._after_id)
-                self._after_id = None
-            self.setInvisible()
-
-    def show(self, *args) -> None:
-        """Show at the current of frame with no movement, set up to start at the next frame. Unhide if hidden."""
-        if self.hidden:
-            self.hidden = False
-            self.setVisible()
-            self.index = 0
-            self.displayAndStart(schedule=False)
-
-    def unhide(self, *args) -> None:
-        """Unhide if hidden at the current frame the window, set up to start at the next frame."""
-        if self.hidden:
-            self.hidden = False
-            self.setVisible()
-            if self._after_id is None:
-                self.schedule()
-            elif not self.displayed:
-                self.displayAndStart()
-
-    def state(self, state: str) -> None:
-        """Set the state of the GIF animation."""
-        state = state.lower()
-        if state not in self.states:
-            raise ValueError(f"Invalid state: {state}. Must be one of {self.states}.")
-        self.currentState = state
-        action = self.actions.get(state)
-        if action:
-            action()
-
-    def rotateGif(self, degrees: float) -> None:
-        """Rotate the graphic by the specified degrees (if rotation is allowed and the GIF is displayed).
-        The image will rotate within its box, so if the box is too small, the image is cutoff."""
-        
-        if PIL_available:
-            if self.rotation != 0.0:
-                useDegrees = degrees if isinstance(degrees,float) else 0.0
-                self.rotation = useDegrees
-                for item in range(len(self.frames)):
-                    image = self.frames[item]
-                    newPILImage = ImageTk.getimage(image)
-                    newPILImage = newPILImage.rotate(useDegrees)
-                    self.frames[item] = ImageTk.PhotoImage(newPILImage)
-
-    def rotate_plus(self, degrees) -> None:
-        """Rotate the graphic by a positive degree (if rotation is allowed)."""
-        useDegrees = degrees if isinstance(degrees,float) else 1.0
-        self.rotation += abs(useDegrees)
-        if self.rotation < 0.0:
-            self.rotation += 360.0
-        elif self.rotation > 360.0:
-            self.rotation -= 360.0
-        self.rotateGif(self.rotation)
-
-    def rotate_minus(self, degrees) -> None:
-        """Rotate the graphic by a positive degree (if rotation is allowed)."""
-        useDegrees = degrees if isinstance(degrees,float) else 1.0
-        self.rotation -= abs(useDegrees)
-        if self.rotation < 0.0:
-            self.rotation += 360.0
-        elif self.rotation > 360.0:
-            self.rotation -= 360.0
-        self.rotateGif(self.rotation)
-
+class GifLabel(Label, GifInterface):
+    """Show each GIF frame on a label, timed with the GIF file's own delays. 
+    Start the animation automatically when visibleunless the state is set to "pause". 
+    
+    Additional controls for the GIF:
+       State - one of "start" (default) or "pause" (set) or internal setting of, "stop", "halt", "resume", "hide", "show", "unhide"
+       Start - the animation from its current or beginning frame. Default setting. Unhide if hidden.
+       Stop - the animation once its reached its last frame, set up to start at the first frame.
+       Halt - the animation at its current frame, set up to start at the beginning frame.
+       Pause - the animation where it is currently paused, set up to start at the next frame.
+       resume - the animation from its current frame. Unhide if hidden.
+       Hide - if not hidden, stop at the current frame and hide the window title bar, set up to start at the next frame.
+       Show - show at the current of frame with no movement, set up to start at the next frame. Unhide if hidden.
+       Unhide - unhide if hidden at the current frame the window, set up to start at the next frame.
+       Rotate - degree to rotate graphic (if rotation is allowed). Default is 0 (no rotation)
+       RotatePlus - positive degree to rotate graphic (if rotation is allowed). Default is +1 from current rotation
+       RotateMinus - negative degree to rotate graphic (if rotation is allowed). Default is -1 from current rotation
+    """
+    def __init__(self, parent, *dictionaries, **dictionary) -> None:
+        super().__init__(parent, *dictionaries, **dictionary)
+        GifInterface.__init__(self, parent, **dictionary)
+        self.GifLabelSetup()
 
 class IndependentProcess():
     """A class for running a process in a separate thread.  
