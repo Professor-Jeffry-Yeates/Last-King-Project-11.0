@@ -64,7 +64,6 @@ from CoffeeBean import LabelFrame as _LabelFrame
 from CoffeeBean import Frame as _Frame
 from CoffeeBean import ComboBox as _ComboBox
 from CoffeeBean import Label
-from GifInterface import GifInterface
 import CoffeeColors
 import time, os, math, threading, sys
 from threading import Timer, Barrier
