@@ -69,10 +69,10 @@ class SoundMixerClass:
                 self.musicSource = kwargs.get("Music Path", None)
                 self.soundSource = kwargs.get("Sounds Path", self.musicSource )
                 
-        default = os.getcwd
+        #default = os.getcwd
         if self.musicSource is None: self.musicSource = self.soundSource
-        if self.soundSource is None: self.musicSource = default
-        if self.musicSource is None: self.musicSource = default
+        if self.soundSource is None: self.musicSource = os.getcwd()
+        if self.musicSource is None: self.musicSource = os.getcwd()
 
         self.soundChannels = dict() # Dictionary of currently playing (name:channel)
         self.standardVolume = 5

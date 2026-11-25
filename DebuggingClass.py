@@ -5,7 +5,7 @@ from MapClass import *
 from QuestionAreaClass import *
 from QuizClass import *
 from DataClass import *
-from SoundMixerClass import *
+from MiniAudioSoundMixerClass import SoundMixerClass
 from CoffeeColors import *
 from CoffeeCanvas import Text 
 

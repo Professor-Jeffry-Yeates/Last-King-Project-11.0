@@ -5,7 +5,7 @@ from CoffeeBean import *
 from QuizClass import *
 from DataClass import *
 from GameTimerClass import *
-from SoundMixerClass import *
+from MiniAudioSoundMixerClass import SoundMixerClass
 from ScenarioMapClass import *
 from LayoutSizingClass import LayoutSizingClass
 from DebuggingClass import DebuggingClass
