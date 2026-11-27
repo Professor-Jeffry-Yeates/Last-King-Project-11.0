@@ -10,7 +10,12 @@
         {"Name":"Prairie_breeze","Resource":"Prairie_Breeze"},
         {"Name":"Market","Resource":"Market"},
         {"Name":"Desolate_wind","Resource":"Desolate_Wind"},
-        {"Name":"Fantasy_wind","Resource":"Fantasy_Wind"}
+        {"Name":"Eruption","Resource":"Eruption"},
+        {"Name":"Volcano","Resource":"Volcano"},
+        {"Name":"Forest","Resource":"Forest"},
+        {"Name":"Marsh","Resource":"Marsh"},
+        {"Name":"Ocean_storm","Resource":"Ocean_Waves"},
+        {"Name":"Beach","Resource":"Ocean_Malibu"}
     ],
     "Sounds": [
         {"Name":"Claxon","Resource":"Claxon_01"},
@@ -28,7 +33,7 @@
       },
       {
         "Theme": "Quest",
-        "Music": "Theme_01(Prairie_breeze),Theme_02(Market),Theme_03(Desolate_wind),Theme_04(Fantasy_wind)",
+        "Music": "Theme_01(Prairie_breeze),Theme_02(Market),Theme_03(Desolate_wind),Theme_04(Fantasy_wind),Theme_05(Eruption),Theme_06(Volcano),Theme_07(Forest),Theme_08(Ocean_Storm),Theme_09(Beach)",
         "Sounds": "Last_King_Door(Door)"
       }
     ],

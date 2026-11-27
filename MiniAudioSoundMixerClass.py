@@ -233,28 +233,7 @@ class SoundMixerClass:
 
     def __init__(self, data=None, **kwargs):
         self.data = None
-        self._lock = threading.RLock()
-        self.sampleRate = kwargs.get("sampleRate", 44100)
-        self.maxChannels = kwargs.get("channels", 20)
-        self._channels = []                 # sound-effect channels (created on demand)
-        self.musicChannel = _Channel(self, -1)
-        self.masterGain = 1.0
-        self._savedMasterGain = 1.0
-        self._randomMusicAvailable = True
-        self._muted = False
-        self._soundCache = {}               # path -> _Source
-        self._musicCache = (None, None)     # (path, _Source) of the last music decoded
-        self._musicToken = 0
-        self._musicPending = False
-        self._callbackErrorLogged = False
-
-        self.soundChannels = dict()  # Dictionary of sound name -> _Channel
-        self.standardVolume = 5      # 0-10
-        self.themes = {}
-        self.music = {}              # name -> {'path': ...}
-        self.sounds = {}             # name -> {'path': ..., 'randomList': [...]}
-        self.currentMusicName = None
-        self.device = None
+        self.initialize(**kwargs)
 
         # Use when not in the standard game environment
         if data is None:
@@ -277,12 +256,39 @@ class SoundMixerClass:
             if self.musicSource is not None and self.soundSource is not None:
                 if data.music is not None and len(data.music) > 0: self.initializeMusic(data.music, self.musicSource)
                 if data.sounds is not None and len(data.sounds) > 0: self.initializeSounds(data.sounds, self.soundSource)
-                if data.soundtracks is not None and len(data.soundtracks) > 0: self.initializeSoundtracks(data.soundtracks)
+                if data.soundtracks is not None and len(data.soundtracks) > 0: 
+                    self.initializeSoundtracks(data.soundtracks)
                 self.setupMixer()
             else:
                 self._log("SoundMixerClass.__init__: 'Music Path' or 'Sounds Path' not set in quiz.")
             self.chooseTheme(self.currentThemeName)              # Choose the first theme, usually only one
             self.playContinuousMusic(kwargs.get("music", None))  # Start the music playing (if requested)
+
+    def initialize(self, **kwargs):
+        self._lock = threading.RLock()
+        self.sampleRate = kwargs.get("sampleRate", 44100)
+        self.maxChannels = kwargs.get("channels", 20)
+        self._channels = []                 # sound-effect channels (created on demand)
+        self.musicChannel = _Channel(self, -1)
+        self.masterGain = 1.0
+        self._savedMasterGain = 1.0
+        self._randomMusicAvailable = True
+        self._muted = False
+        self._soundCache = {}               # path -> _Source
+        self._musicCache = (None, None)     # (path, _Source) of the last music decoded
+        self._musicToken = 0
+        self._musicPending = False
+        self._callbackErrorLogged = False
+
+        self.soundChannels = dict()  # Dictionary of sound name -> _Channel
+        self.standardVolume = 5      # 0-10
+        self.themes = {}
+        self.music = {}              # name -> {'path': ...}
+        self.sounds = {}             # name -> {'path': ..., 'randomList': [...]}
+        self.currentMusicName = None
+        self.currentThemeName = None
+        self.device = None
+
 
     ###############  Audio device and mixing  ####################
     def _openDevice(self, bufferMsec):
@@ -383,7 +389,7 @@ class SoundMixerClass:
         musicCSV = theme.get("Music", None)
         if musicCSV:
             for musicPair in musicCSV.split(","):
-                fileName, name = self._extractParameter(musicPair)
+                name, fileName = self._extractParameter(musicPair)
                 if name is None: name = fileName
                 existing = self.music.get(fileName, None)
                 if existing is None:
@@ -426,7 +432,10 @@ class SoundMixerClass:
         elif themeName == 'Default':  # The first theme; everything is already loaded
             self.currentThemeName = next(iter(self.themes), None)
 
-        elif themeName in self.themes and themeName != self.currentThemeName:
+        elif themeName == self.currentThemeName:
+            pass
+        elif themeName not in self.themes:
+
             self.removeAllSounds()
             self.removeAllMusic()
             self.currentThemeName = themeName
@@ -597,10 +606,28 @@ class SoundMixerClass:
             raise Exception("Music not found: " + str(name))
         self._startMusic(name, volume, loops, 0)
 
-    def playContinuousMusic(self, newMusic, *args, volume=3, fade_ms=500, **kwargs):
+    def playContinuousMusic(self, newMusic=None, volume=3, fade_ms=500, **kwargs):
         """Loop background music forever. Does nothing if that music is already playing."""
-        if newMusic is None or newMusic not in self.music: return
-        if newMusic == self.currentMusicName and self.isMusicPlaying(): return
+        if newMusic is None:
+            # If there is a theme, use its default music
+            if self.currentThemeName is None:
+                return
+            else:
+                theme = self.themes.get(self.currentThemeName, None)
+                if theme is None:
+                    return
+                else:
+                    musicCSV = theme.get("Music", None)
+                    if musicCSV is None:
+                        return
+                    else:
+                        firstMusicPair = musicCSV.split(",")[0]
+                        fileName, name = self._extractParameter(firstMusicPair)
+                        if name is None: name = fileName
+                        newMusic = name
+                        self._startMusic(newMusic, volume, -1, fade_ms)  
+        elif newMusic == self.currentMusicName and self.isMusicPlaying(): 
+            return
         self._startMusic(newMusic, volume, -1, fade_ms)
 
     def pauseMusic(self, *args, **kwargs):
@@ -822,90 +849,206 @@ class SoundMixerClass:
             self.loadMusic(key, entry['path'] if isinstance(entry, dict) else entry)
 
 ########################## Test Sound Mixer Interface ##########################
-class textSoundMixer():
-    
+class testSoundMixer(SoundMixerClass):
     def __init__(self):
-        self.mixer = SoundMixerClass()
-        self.canvas = SimpleCanvas("Text GifLabel", height=500, width=500)
+        super().__init__()
+        self.mixer = self
+        self.canvas = SimpleCanvas("Text GifLabel", height=900, width=730)
 
         # Open the local game file from this directory which is in JSON format 
         self.instructionFolder = os.path.join(os.getcwd(),"Quiz_Content")
+        self.instructionFilePath = os.path.join(self.instructionFolder,"GameObjects.json")
         self.musicFilePath = os.path.join(self.instructionFolder,"Music")
         self.soundsFilePath = os.path.join(self.instructionFolder,"Sounds")
-        self.instructionFilePath = os.path.join(self.instructionFolder,"GameObjects.json")
-        
+        self.musicSource = self.musicFilePath
+        self.soundSource = self.soundsFilePath
         self.graphicsDisplayed()
-
-
-
         self.canvas.window.root.deiconify()
         self.canvas.mainloop()
 
-    # Stand alone
-    def testDoom(self, *args): #sourceFolder, name=None, filename=None
-        self.mixer.addMusic(self.musicFilePath, name="Doom", filename="Doom_Full")
-        self.mixer.playMusic("Doom")
+    def loadThemes(self):
+        if len(self.themes) == 0:
+                    
+            # Open the local game file from this directory which is in JSON format 
+            try:
+                with open(self.instructionFilePath, "r") as f: data = json.load(f)
+               
+            except:
+                print(f"Error: Game filenot found.")
+            else:
+                self.initializeMusic(data["Music"], self.musicFilePath)
+                self.initializeSounds(data["Sounds"], self.soundsFilePath)
+                self.initializeSoundtracks(data["Soundtracks"])
+                self.setupMixer() 
 
-    def testStop(self, *args):
+    ##################################################################
+
+    def volume_1(self, *args):  self.mixer.setStandardVolume(1)
+    def volume_3(self, *args):  self.mixer.setStandardVolume(3)
+    def volume_5(self, *args):  self.mixer.setStandardVolume(5)
+    def volume_8(self, *args):  self.mixer.setStandardVolume(8)
+    def volume_10(self, *args): self.mixer.setStandardVolume(10)
+
+    def prairie(self, *args):
+        self.mixer.playMusic("Prairie")
+
+    def danger(self, *args):
+        self.mixer.playMusic("Danger")
+
+    def beach(self, *args):
+        self.mixer.playMusic("Beach")
+
+    def market(self, *args):
+        self.mixer.playMusic("Market")
+
+    def claxon(self, *args):
+        self.mixer.playSound("Claxon")
+
+    def door(self, *args):
+        self.mixer.playSound("Door")
+
+    def laugh(self, *args):
+        self.mixer.playSound("Laugh")
+
+    def Rous_skitter_18(self, *args):
+        self.mixer.playSound("Rous_skitter_18")
+
+    def addmusic(self, *args):
+        self.mixer.addMusic(self.musicFilePath, name="Doom", filename="Doom_Full")
+
+    def play(self, *args):
+        self.mixer.playMusic()
+
+    def stop(self, *args):
         self.mixer.stopMusic()
 
-    def doNothing(*args):
-        return
+    def pause(self, *args):
+        self.mixer.pauseMusic()
 
-    # try:
-    #     with open(instructionFilePath, "r") as f: 
-    #         data = json.load(f)
-    # except :
-    #     musicDictionary = {}
-    # else:
-    #     musicDictionary = dict(**data)
-    #     if "Music" in musicDictionary:
-    #         self.initializeMusic(musicDictionary["Music"], musicFilePath)
-    #     if "Sounds" in musicDictionary:
-    #         self.initializeSounds(musicDictionary["Sounds"], soundsFilePath)
-    #     if "Soundtracks" in musicDictionary:
-    #         self.initializeSoundtracks(musicDictionary["Soundtracks"])
+    def resume(self, *args):
+        self.mixer.unpauseMusic()
+
+    def fadein(self, *args):
+        self.mixer.fadeInMusic(time=2000)
+
+    def fadeout(self, *args):
+        self.mixer.fadeOutMusic(time=2000)
+
+    def themeKing(self, *args):
+        self.loadThemes()
+        self.mixer.chooseTheme("Last King")
+        self.mixer.playContinuousMusic()
+
+    def themeQuest(self, *args):
+        self.loadThemes()
+        self.mixer.chooseTheme("Quest")
+        self.mixer.playContinuousMusic()
+
+    def theme_1(self, *args):
+        self.mixer.chooseTheme("Theme_1")
+        self.mixer.playContinuousMusic()
+
+    def theme_2(self, *args):
+        self.mixer.chooseTheme("Theme_2")
+        self.mixer.playContinuousMusic()
+
+    def theme_3(self, *args):
+        self.mixer.chooseTheme("Theme_3")
+        self.mixer.playContinuousMusic()
+
+    def themeDefault(self, *args):
+        self.mixer.chooseTheme("Default")
+        self.mixer.playContinuousMusic()
+
+    def fantasy(self, *args):
+        self.mixer.playMusic("Fantasy_wind")
+
+    def randomSound(self, *args):
+        self.mixer.scheduleRandomSound({"Name": "Last_King_Door", "Random": [5, 10]})
+
+    def doom(self, *args): #sourceFolder, name=None, filename=None
+        self.mixer.addMusic(self.musicFilePath, name="Doom", filename="Doom_Full")
+        self.mixer.playMusic("Doom")
+    ########################################################
 
 
-
-
-    ###################################################################
     def graphicsDisplayed(self):
-        CanvasButton( self.canvas, (20,350), (110,380), text="Target 100", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
 
-        CanvasButton( self.canvas, (20,400), (80,430), text="Stop", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.testStop)
+        Text( self.canvas, 350,20, text="Sound Mixer Test", font="Arial 26", fill="Black", anchor="c")
 
-        CanvasButton( self.canvas, (120,400), (180,430), text="Start", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
+        Text( self.canvas, 20,80, text="Set Volume:", font="Arial 24", fill="Black", anchor="w")
+        CanvasButton( self.canvas, (210,50), (240,90), text="1", shape=Squaricle,
+                                              pushButton="Red", pushText="Black", action=self.volume_1)
+        CanvasButton( self.canvas, (250,50), (290,90), text="3", shape=Squaricle,
+                                              pushButton="Red", pushText="Black", action=self.volume_3)
+        CanvasButton( self.canvas, (300,50), (340,90), text="5", shape=Squaricle,
+                                              pushButton="Red", pushText="Black", action=self.volume_5)
+        CanvasButton( self.canvas, (350,50), (390,90), text="8", shape=Squaricle,
+                                              pushButton="Red", pushText="Black", action=self.volume_8)
+        CanvasButton( self.canvas, (400,50), (440,90), text="10", shape=Squaricle,
+                                              pushButton="Red", pushText="Black", action=self.volume_10)
 
-        CanvasButton( self.canvas, (220,400), (280,430), text="Pause", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
+        Text( self.canvas, 350,120, text="PLAY MUSIC", font="Arial 24", fill="Black", anchor="c")
+        CanvasButton( self.canvas, (20,150), (120,190), text="Prairie", shape=SmartOval, fill="LightRed",
+                                      pushButton="Red", pushText="Black", action=self.prairie)
+        CanvasButton( self.canvas, (140,150), (240,190), text="Danger", shape=SmartOval, fill="LightRed",
+                                              pushButton="Red", pushText="Black", action=self.danger)
+        CanvasButton( self.canvas, (260,150), (360,190), text="Beach", shape=SmartOval, fill="LightRed",
+                                              pushButton="Red", pushText="Black", action=self.beach)
+        CanvasButton( self.canvas, (380,150), (480,190), text="Market", shape=SmartOval, fill="LightRed",
+                                              pushButton="Red", pushText="Black", action=self.market)
+        
+        Text( self.canvas, 350,220, text="PLAY SOUNDS", font="Arial 24", fill="Black", anchor="c")
+        CanvasButton( self.canvas, (20,250), (120,280), text="Claxon", shape=SmartOval,
+                                      pushButton="Red", pushText="Black", action=self.claxon)
+        CanvasButton( self.canvas, (140,250), (240,280), text="Door", shape=SmartOval, fill="LightGreen",
+                                      pushButton="Red", pushText="Black", action=self.door)
+        CanvasButton( self.canvas, (260,250), (360,280), text="Laugh", shape=SmartOval, fill="LightGreen",
+                                      pushButton="Red", pushText="Black", action=self.laugh)
+        CanvasButton( self.canvas, (380,250), (480,280), text="Rous", shape=SmartOval, fill="LightGreen",
+                                      pushButton="Red", pushText="Black", action=self.Rous_skitter_18)
 
-        CanvasButton( self.canvas, (320,400), (380,430), text="Resume", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
+        Text( self.canvas, 350,320, text="MUSIC/SOUND CONTROLS", font="Arial 24", fill="Black", anchor="c")
+        CanvasButton( self.canvas, (20,350), (110,390), text="Add Doom", shape=Squaricle,
+                                      pushButton="Red", pushText="Black", action=self.addmusic)
+        CanvasButton( self.canvas, (120,350), (210,390), text="Play", shape=Squaricle,
+                                      pushButton="Red", pushText="Black", action=self.play)
+        CanvasButton( self.canvas, (220,350), (310,390), text="Stop", shape=Squaricle, fill="LightBlue",
+                                      pushButton="Red", pushText="Black", action=self.stop)
+        CanvasButton( self.canvas, (322,350), (410,390), text="Pause", shape=Squaricle, fill="LightBlue",
+                                      pushButton="Red", pushText="Black", action=self.pause)
+        CanvasButton( self.canvas, (420,350), (510,390), text="Resume", shape=Squaricle, fill="LightBlue",
+                                      pushButton="Red", pushText="Black", action=self.resume)
+        CanvasButton( self.canvas, (520,350), (610,390), text="Fade-in", shape=Squaricle, fill="LightBlue",
+                                      pushButton="Red", pushText="Black", action=self.fadein)
+        CanvasButton( self.canvas, (620,350), (710,390), text="Fade-out", shape=Squaricle, fill="LightBlue",
+                                      pushButton="Red", pushText="Black", action=self.fadeout)
+        
+        Text( self.canvas, 350,420, text="CHOOSE THEMES", font="Arial 24", fill="Black", anchor="c")
+        CanvasButton( self.canvas, (200,450), (300,480), text="Last King", shape=Squaricle, fill="LightYellow",
+                                      pushButton="Red", pushText="Black", action=self.themeKing)
+        CanvasButton( self.canvas, (400,450), (500,480), text="Quest", shape=Squaricle, fill="LightYellow",
+                                      pushButton="Red", pushText="Black", action=self.themeQuest)
 
-        CanvasButton( self.canvas, (420,400), (480,430), text="Hide", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
-
-        CanvasButton( self.canvas, (20,440), (80,470), text="Unhide", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
-
-        CanvasButton( self.canvas, (120,440), (180,470), text="Show", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
-
-        CanvasButton( self.canvas, (220,440), (280,470), text="Show 5", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
-
-        CanvasButton( self.canvas, (320,440), (380,470), text="Rotate+", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.doNothing)
-
-        CanvasButton( self.canvas, (420,440), (480,470), text="Doom", shape=SmartOval,
-                                      pushButton="Red", pushText="Black", action=self.testDoom)
+        CanvasButton( self.canvas, (100,550), (230,590), text="Theme 1", shape=Squaricle, fill="LightYellow",
+                                      pushButton="Red", pushText="Black", action=self.theme_1)
+        CanvasButton( self.canvas, (250,550), (380,590), text="Theme 2", shape=Squaricle, fill="LightYellow",
+                                      pushButton="Red", pushText="Black", action=self.theme_2)
+        CanvasButton( self.canvas, (400,550), (530,590), text="Theme 3", shape=Squaricle, fill="LightYellow",
+                                      pushButton="Red", pushText="Black", action=self.theme_3)
+        CanvasButton( self.canvas, (400,550), (530,590), text="Theme Default", shape=Squaricle, fill="LightYellow",
+                                      pushButton="Red", pushText="Black", action=self.themeDefault)
+    
+        Text( self.canvas, 350,720, text="MISCELANEOUS", font="Arial 24", fill="Black", anchor="c")
+        CanvasButton( self.canvas, (200,750), (290,780), text="Doom", shape=Squaricle, fill="Violet",
+                                      pushButton="Red", pushText="Violet", action=self.doom)
+        CanvasButton( self.canvas, (300,750), (390,780), text="Fantasy", shape=Squaricle, fill="Violet",
+                                      pushButton="Red", pushText="Violet", action=self.fantasy)
+        CanvasButton( self.canvas, (400,750), (490,780), text="Random", shape=Squaricle, fill="Violet",
+                                      pushButton="Red", pushText="Violet", action=self.randomSound)
 
 if __name__ == "__main__":
-    testing = textSoundMixer()
+    testing = testSoundMixer()
 
 """ Things left to do here:
 1. For changes using a file, read in separetly into a new list then replace the frames
