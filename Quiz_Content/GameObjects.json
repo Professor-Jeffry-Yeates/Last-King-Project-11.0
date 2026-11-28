@@ -14,7 +14,7 @@
         {"Name":"Volcano","Resource":"Volcano"},
         {"Name":"Forest","Resource":"Forest"},
         {"Name":"Marsh","Resource":"Marsh"},
-        {"Name":"Ocean_storm","Resource":"Ocean_Waves"},
+        {"Name":"Ocean_storm","Resource":"Ocean_Storm"},
         {"Name":"Beach","Resource":"Ocean_Malibu"}
     ],
     "Sounds": [

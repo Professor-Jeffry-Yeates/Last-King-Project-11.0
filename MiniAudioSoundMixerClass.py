@@ -237,7 +237,7 @@ class SoundMixerClass:
 
         # Use when not in the standard game environment
         if data is None:
-            self._randomMusicAvailable = False
+            self._randomSoundAvailable = False
             self.musicSource = os.getcwd()
             self.soundSource = os.getcwd()
             self._openDevice(kwargs.get("bufferMsec", 60))
@@ -272,7 +272,7 @@ class SoundMixerClass:
         self.musicChannel = _Channel(self, -1)
         self.masterGain = 1.0
         self._savedMasterGain = 1.0
-        self._randomMusicAvailable = True
+        self._randomSoundAvailable = True
         self._muted = False
         self._soundCache = {}               # path -> _Source
         self._musicCache = (None, None)     # (path, _Source) of the last music decoded
@@ -283,8 +283,8 @@ class SoundMixerClass:
         self.soundChannels = dict()  # Dictionary of sound name -> _Channel
         self.standardVolume = 5      # 0-10
         self.themes = {}
-        self.music = {}              # name -> {'path': ...}
-        self.sounds = {}             # name -> {'path': ..., 'randomList': [...]}
+        self.music = {}              # name -> {'path': ..}
+        self.sounds = {}             # name -> {'path': .., 'randomList': [..]}
         self.currentMusicName = None
         self.currentThemeName = None
         self.device = None
@@ -343,12 +343,12 @@ class SoundMixerClass:
     ###############  internal helpers  ####################
     def _log(self, message):
         if self.data is None:
-            print(message)
+             self._log(message)
         else:
             try:
                 self.data.logError(message)
             except Exception:
-                print(message)
+                 self._log(message)
 
     def _toUnit(self, volume):
         """0-10 integer -> 0.0-1.0, or None if not a valid volume."""
@@ -424,23 +424,53 @@ class SoundMixerClass:
     ###############  Themes  ####################
     def chooseTheme(self, themeName='Default'):
         """Choose a specific theme for the sound mixer."""
-        if themeName is None:
-            self.currentThemeName = None
-            self.removeAllSounds()
-            self.removeAllMusic()
+        if themeName == self.currentThemeName: return
+        if themeName is None: return
+        startTheme = False
+        self.currentThemeName = None
 
-        elif themeName == 'Default':  # The first theme; everything is already loaded
-            self.currentThemeName = next(iter(self.themes), None)
+        if themeName == 'Default':  # The first theme; everything is already loaded
+            if len(self.themes) > 0:
+                themeName = self.themes[0]
+                startTheme = True
+            else:
+                self._log("SoundMixerClass.chooseTheme: No themes available to choose as Default.")
+        elif themeName in self.themes:
+            startTheme = True
+        else:
+            self._log(f"SoundMixerClass.chooseWithinTheme: Theme {themeName} is not available")
+        
+        if startTheme:
+            theme = self.themes[themeName]
+            if ( musicString := theme.get("Music", None) ):
+                if len(musicString) > 0:
+                    musicList = musicString.split(",")
+                    _, music = self._extractParameter(musicList[0])
+                    self.currentThemeName = themeName
+                    self.playContinuousMusic(newMusic=music)
+            if self.currentThemeName is None:
+                self._log(f"SoundMixerClass.chooseWithinTheme: Theme {themeName} has no music.")
 
-        elif themeName == self.currentThemeName:
-            pass
-        elif themeName not in self.themes:
+            self._randomSoundAvailable = (len(theme.get("Random", "")) > 0)
 
-            self.removeAllSounds()
-            self.removeAllMusic()
-            self.currentThemeName = themeName
-            self._loadThemeResources(self.themes[themeName])
-            self.setupMixer()
+    def chooseWithinTheme(self, interiorTheme):                
+        """Choose a specific interior theme within the current theme."""
+        if self.currentThemeName is None:
+            self._log("SoundMixerClass.chooseWithinTheme: No current theme to choose from.")
+            return
+        else:
+            theme = self.themes[self.currentThemeName]
+            musicCSV = theme.get("Music", None)
+            success = False
+            if musicCSV:
+                for musicPair in musicCSV.split(","):
+                    themeNumber, music = self._extractParameter(musicPair)
+                    if themeNumber == interiorTheme:
+                        self.playContinuousMusic(newMusic=music)
+                        success = True
+                        break
+            if not success:
+                self._log(f"SoundMixerClass.chooseWithinTheme: No music found for interior theme >>{interiorTheme}<< in current theme >>{self.currentThemeName}<<.")
 
     ###############  Sounds  ####################
     def initializeSounds(self, soundList, sourceFolder):
@@ -460,14 +490,37 @@ class SoundMixerClass:
         else:
             self._log(f"SoundMixerClass.addSound: Sound file not found >>{filename}<< in {sourceFolder}.")
 
-    def scheduleRandomSound(self, sound):
-        if self._randomMusicAvailable:
-            randomly = sound.get("Random", None)
-            if randomly is not None and len(randomly) == 2:
-                number = random.randint(randomly[0], randomly[1])
-                name = sound["Name"]
-                function = [self.playSound, self.data.control.reschedule]
-                self.data.control.add(name, number, -1, function, name, randomly[0], randomly[1])
+    def scheduleRandomSound(self):
+        if self._randomSoundAvailable and self.data is not None:
+            # From the current theme, get the list of sounds. If none, log error and return. If 1, choose that cound. if more than 1, randomly choose one.
+            theme = self.themes.get(self.currentThemeName, None)
+            if theme is None:
+                self._log(f"SoundMixerClass.scheduleRandomSound: No current theme to choose from.")
+                self._randomSoundAvailable = False
+                return
+
+            randomSounds = theme.get("Random", [])
+            if len(randomSounds) == 0:
+                self._log(f"SoundMixerClass.scheduleRandomSound: No random sounds found in current theme >>{self.currentThemeName}<<.")
+                self._randomSoundAvailable = False
+                return
+            else:
+                randomSoundsList = randomSounds.split(",")
+                length = len(randomSoundsList)
+                if length == 0:
+                    self._log(f"SoundMixerClass.scheduleRandomSound: No random sounds found in current theme >>{self.currentThemeName}<<.")
+                    self._randomSoundAvailable = False
+                    return
+                else:
+                    # "Rous_skitter_18(30-60),Laugh_05(100-400)"
+                    soundName = random.choice(randomSoundsList)
+                    name,randomly = self._extractParameter(soundName)
+                    try:
+                        function = [self.playSound, self.data.control.reschedule]
+                        self.data.control.add(name, 0, -1, function, name, randomly[0], randomly[1])
+                    except:
+                        self._log(f"SoundMixerClass.scheduleRandomSound: random sounds failed in current theme >>{self.currentThemeName}<<.")
+
 
     ###############  Music  ####################
     def initializeMusic(self, musicList, sourceFolder):
@@ -548,7 +601,7 @@ class SoundMixerClass:
 
     def setStandardVolume(self, volume):
         if self._toUnit(volume) is None:
-            raise Exception("Volume must be between 0 and 10")
+             self._log("Volume must be between 0 and 10")
         self.standardVolume = volume
         with self._lock:
             self.musicChannel.set_volume(volume / 10)
@@ -592,19 +645,23 @@ class SoundMixerClass:
             self._musicToken += 1
             self._musicPending = False
             self.musicChannel.stop()
+            self.currentMusicName = None
 
     def playMusic(self, *args, name=None, volume=None, loops=0, **kwargs):
         """Play music once (loops=0), N extra times (loops=N) or forever (loops=-1)."""
         if name is None:
-            name = self.currentMusicName or next(iter(self.music), None)
-            if name is None:
-                if len(args) == 1:
-                    name = args[0]
-                else:
-                    raise Exception("No music file loaded")
-        if name not in self.music:
-            raise Exception("Music not found: " + str(name))
-        self._startMusic(name, volume, loops, 0)
+             if len(args) == 1:
+                name = args[0]
+             elif self.currentMusicName is not None:
+                 name = self.currentMusicName
+             else:
+                name = next(iter(self.music), None)
+        if name is None:
+             self._log("No music file loaded")
+        elif name not in self.music:
+             self._log("Music not found: " + str(name))
+        else:
+            self._startMusic(name, volume, loops, 0)
 
     def playContinuousMusic(self, newMusic=None, volume=3, fade_ms=500, **kwargs):
         """Loop background music forever. Does nothing if that music is already playing."""
@@ -638,7 +695,7 @@ class SoundMixerClass:
 
     def setMusicVolume_0to10(self, volume):
         if self._toUnit(volume) is None:
-            raise Exception("Volume must be between 0 and 10")
+             self._log("Volume must be between 0 and 10")
         with self._lock: self.musicChannel.set_volume(volume / 10)
 
     def getMusicVolume(self):
@@ -711,7 +768,7 @@ class SoundMixerClass:
 
     def setChannelVolume_0to10(self, channel, volume):
         if self._toUnit(volume) is None:
-            raise Exception("Volume must be between 0 and 10")
+             self._log("Volume must be between 0 and 10")
         with self._lock: channel.set_volume(volume / 10)
 
     def getSoundAtChannel(self, channel):
@@ -765,7 +822,10 @@ class SoundMixerClass:
             self.soundChannels.clear()
             self._soundCache.clear()
 
-    def playSound(self, name, *args, volume=3, loops=0, **kwargs):
+    def playSound(self, *args, name=None, volume=3, loops=0, **kwargs):
+        if name is None:
+             if len(args) == 1:
+                name = args[0]
         entry = self.sounds.get(name, None)
         if entry is None:
             self._log(f"playSound() error: Sound not found >>{name}<<")
@@ -809,9 +869,10 @@ class SoundMixerClass:
 
     def setSoundVolume_0to10(self, name, volume, *args, **kwargs):
         if name not in self.soundChannels:
-            raise Exception("Sound not found: " + name)
+            self._log("Sound not found: " + name)
+            return
         if self._toUnit(volume) is None:
-            raise Exception("Volume must be between 0 and 10")
+             self._log("Volume must be between 0 and 10")
         with self._lock: self.soundChannels[name].set_volume(volume / 10)
 
     def getSoundVolume_0to10(self, name):
@@ -848,11 +909,27 @@ class SoundMixerClass:
         for key, entry in kwargs.items():
             self.loadMusic(key, entry['path'] if isinstance(entry, dict) else entry)
 
+    #################### Shortcuts to major functions ####################
+    def load(self, name, file):
+        self.loadMusic(name, file)
+    def play(self, name, *args):
+        # Look in music for a match to the name then look in sounds
+        if name in self.music:
+            self.playMusic(name)
+        else:
+            self.playSound(name)
+    def stop(self, name=None, *args):
+        if name is None:
+            self.stopMusic()
+            self.stopAllSounds()
+        elif name in self.music:
+            self.stopMusic()
+        else:
+            self.stopSound(name)
 ########################## Test Sound Mixer Interface ##########################
 class testSoundMixer(SoundMixerClass):
     def __init__(self):
         super().__init__()
-        self.mixer = self
         self.canvas = SimpleCanvas("Text GifLabel", height=900, width=730)
 
         # Open the local game file from this directory which is in JSON format 
@@ -874,7 +951,7 @@ class testSoundMixer(SoundMixerClass):
                 with open(self.instructionFilePath, "r") as f: data = json.load(f)
                
             except:
-                print(f"Error: Game filenot found.")
+                 self._log(f"Error: Game filenot found.")
             else:
                 self.initializeMusic(data["Music"], self.musicFilePath)
                 self.initializeSounds(data["Sounds"], self.soundsFilePath)
@@ -883,92 +960,86 @@ class testSoundMixer(SoundMixerClass):
 
     ##################################################################
 
-    def volume_1(self, *args):  self.mixer.setStandardVolume(1)
-    def volume_3(self, *args):  self.mixer.setStandardVolume(3)
-    def volume_5(self, *args):  self.mixer.setStandardVolume(5)
-    def volume_8(self, *args):  self.mixer.setStandardVolume(8)
-    def volume_10(self, *args): self.mixer.setStandardVolume(10)
+    def volume_1(self, *args): self.setStandardVolume(1)
+    def volume_3(self, *args): self.setStandardVolume(3)
+    def volume_5(self, *args): self.setStandardVolume(5)
+    def volume_8(self, *args): self.setStandardVolume(8)
+    def volume_10(self, *args):self.setStandardVolume(10)
 
     def prairie(self, *args):
-        self.mixer.playMusic("Prairie")
+       self.playMusic("Prairie")
 
     def danger(self, *args):
-        self.mixer.playMusic("Danger")
+       self.playMusic("Danger")
 
     def beach(self, *args):
-        self.mixer.playMusic("Beach")
+       self.playMusic("Beach")
 
     def market(self, *args):
-        self.mixer.playMusic("Market")
+       self.playMusic("Market")
 
     def claxon(self, *args):
-        self.mixer.playSound("Claxon")
+       self.playSound("Claxon")
 
     def door(self, *args):
-        self.mixer.playSound("Door")
+       self.playSound("Door")
 
     def laugh(self, *args):
-        self.mixer.playSound("Laugh")
+       self.playSound("Laugh")
 
     def Rous_skitter_18(self, *args):
-        self.mixer.playSound("Rous_skitter_18")
+       self.playSound("Rous_skitter_18")
 
     def addmusic(self, *args):
-        self.mixer.addMusic(self.musicFilePath, name="Doom", filename="Doom_Full")
+       self.addMusic(self.musicFilePath, name="Doom", filename="Doom_Full")
 
     def play(self, *args):
-        self.mixer.playMusic()
+       self.playMusic()
 
     def stop(self, *args):
-        self.mixer.stopMusic()
+       self.stopMusic()
 
     def pause(self, *args):
-        self.mixer.pauseMusic()
+       self.pauseMusic()
 
     def resume(self, *args):
-        self.mixer.unpauseMusic()
+       self.unpauseMusic()
 
     def fadein(self, *args):
-        self.mixer.fadeInMusic(time=2000)
+       self.fadeInMusic(time=2000)
 
     def fadeout(self, *args):
-        self.mixer.fadeOutMusic(time=2000)
+       self.fadeOutMusic(time=2000)
 
     def themeKing(self, *args):
         self.loadThemes()
-        self.mixer.chooseTheme("Last King")
-        self.mixer.playContinuousMusic()
+        self.chooseTheme("Last King")
 
     def themeQuest(self, *args):
         self.loadThemes()
-        self.mixer.chooseTheme("Quest")
-        self.mixer.playContinuousMusic()
+        self.chooseTheme("Quest")
 
-    def theme_1(self, *args):
-        self.mixer.chooseTheme("Theme_1")
-        self.mixer.playContinuousMusic()
+    def theme_01(self, *args):
+       self.chooseWithinTheme("Theme_01")
 
-    def theme_2(self, *args):
-        self.mixer.chooseTheme("Theme_2")
-        self.mixer.playContinuousMusic()
+    def theme_02(self, *args):
+       self.chooseWithinTheme("Theme_02")
 
-    def theme_3(self, *args):
-        self.mixer.chooseTheme("Theme_3")
-        self.mixer.playContinuousMusic()
+    def theme_03(self, *args):
+       self.chooseWithinTheme("Theme_03")
 
     def themeDefault(self, *args):
-        self.mixer.chooseTheme("Default")
-        self.mixer.playContinuousMusic()
+       self.chooseTheme("Default")
 
     def fantasy(self, *args):
-        self.mixer.playMusic("Fantasy_wind")
+       self.playMusic("Fantasy_wind")
 
     def randomSound(self, *args):
-        self.mixer.scheduleRandomSound({"Name": "Last_King_Door", "Random": [5, 10]})
+       self.scheduleRandomSound()
 
     def doom(self, *args): #sourceFolder, name=None, filename=None
-        self.mixer.addMusic(self.musicFilePath, name="Doom", filename="Doom_Full")
-        self.mixer.playMusic("Doom")
+        self.addMusic(self.musicFilePath, name="Doom", filename="Doom_Full")
+        self.playMusic("Doom")
     ########################################################
 
 
@@ -1031,11 +1102,11 @@ class testSoundMixer(SoundMixerClass):
                                       pushButton="Red", pushText="Black", action=self.themeQuest)
 
         CanvasButton( self.canvas, (100,550), (230,590), text="Theme 1", shape=Squaricle, fill="LightYellow",
-                                      pushButton="Red", pushText="Black", action=self.theme_1)
+                                      pushButton="Red", pushText="Black", action=self.theme_01)
         CanvasButton( self.canvas, (250,550), (380,590), text="Theme 2", shape=Squaricle, fill="LightYellow",
-                                      pushButton="Red", pushText="Black", action=self.theme_2)
+                                      pushButton="Red", pushText="Black", action=self.theme_02)
         CanvasButton( self.canvas, (400,550), (530,590), text="Theme 3", shape=Squaricle, fill="LightYellow",
-                                      pushButton="Red", pushText="Black", action=self.theme_3)
+                                      pushButton="Red", pushText="Black", action=self.theme_03)
         CanvasButton( self.canvas, (400,550), (530,590), text="Theme Default", shape=Squaricle, fill="LightYellow",
                                       pushButton="Red", pushText="Black", action=self.themeDefault)
     
