@@ -262,7 +262,6 @@ class SoundMixerClass:
             else:
                 self._log("SoundMixerClass.__init__: 'Music Path' or 'Sounds Path' not set in quiz.")
             self.chooseTheme(self.currentThemeName)              # Choose the first theme, usually only one
-            self.playContinuousMusic(kwargs.get("music", None))  # Start the music playing (if requested)
 
     def initialize(self, **kwargs):
         self._lock = threading.RLock()
@@ -343,7 +342,7 @@ class SoundMixerClass:
     ###############  internal helpers  ####################
     def _log(self, message):
         if self.data is None:
-             self._log(message)
+            print(message)
         else:
             try:
                 self.data.logError(message)
@@ -431,7 +430,13 @@ class SoundMixerClass:
 
         if themeName == 'Default':  # The first theme; everything is already loaded
             if len(self.themes) > 0:
-                themeName = self.themes[0]
+                themeName = None
+                for theme,dictionary in self.themes.items():
+                    if themeName is None: themeName = theme
+                    defaultKeyword = dictionary.get("Default", False)
+                    if defaultKeyword:
+                        themeName = theme
+                        break
                 startTheme = True
             else:
                 self._log("SoundMixerClass.chooseTheme: No themes available to choose as Default.")
@@ -447,7 +452,6 @@ class SoundMixerClass:
                     musicList = musicString.split(",")
                     _, music = self._extractParameter(musicList[0])
                     self.currentThemeName = themeName
-                    self.playContinuousMusic(newMusic=music)
             if self.currentThemeName is None:
                 self._log(f"SoundMixerClass.chooseWithinTheme: Theme {themeName} has no music.")
 

@@ -29,7 +29,8 @@
         "Theme": "Last King",
         "Music": "Theme_01(Dungeon),Theme_02(Revolution),Theme_03(Sadness),Theme_04(Danger)",
         "Sounds": "Drip_01(Drip),Bubbles_10(Draining),Rumble_01(Snore),Chain_02(Chains)",
-        "Random": "Rous_skitter_18(30-60),Laugh_05(100-400)"
+        "Random": "Rous_skitter_18(30-60),Laugh_05(100-400)",
+        "Default": true
       },
       {
         "Theme": "Quest",
