@@ -209,7 +209,7 @@ class SoundMixerClass:
     Volumes in the public API are integers 0-10.
     """
 
-    EXTENSIONS = ['ogg', 'mp3', 'wav', 'flac']
+    EXTENSIONS = ['mp3', 'wav', 'ogg', 'flac']
 
     def _extractParameter(text):
         """ Extract the parameter from a string like "gold(100)" or message(Hello there) and
@@ -233,18 +233,11 @@ class SoundMixerClass:
 
     def __init__(self, data=None, **kwargs):
         self.data = None
-        self.initialize(**kwargs)
+        self.initialize(**kwargs) # Sets up for general initialize as well as standalone use if data not included
+        self._openDevice(kwargs.get("bufferMsec", 60))
 
-        # Use when not in the standard game environment
-        if data is None:
-            self._randomSoundAvailable = False
-            self.musicSource = os.getcwd()
-            self.soundSource = os.getcwd()
-            self._openDevice(kwargs.get("bufferMsec", 60))
-            self.setupMixer()
-
-        # Use in the standard game environment
-        else:
+        # Additional setup when in the standard game environment
+        if data is not None:
             self.data = data.setResource('soundMixer', self)
             quiz = data.getResource('quiz')  # If None, we have bigger problems!
             self.currentThemeName = kwargs.get("theme", quiz.get("Theme", 'Default'))
@@ -252,15 +245,15 @@ class SoundMixerClass:
             self.musicSource = quiz.get("Music Path", None)
             self.soundSource = quiz.get("Sounds Path", None)
 
-            self._openDevice(kwargs.get("bufferMsec", 60))
             if self.musicSource is not None and self.soundSource is not None:
                 if data.music is not None and len(data.music) > 0: self.initializeMusic(data.music, self.musicSource)
                 if data.sounds is not None and len(data.sounds) > 0: self.initializeSounds(data.sounds, self.soundSource)
                 if data.soundtracks is not None and len(data.soundtracks) > 0: 
                     self.initializeSoundtracks(data.soundtracks)
-                self.setupMixer()
             else:
                 self._log("SoundMixerClass.__init__: 'Music Path' or 'Sounds Path' not set in quiz.")
+            
+            self.setupMixer()
             self.chooseTheme(self.currentThemeName)              # Choose the first theme, usually only one
 
     def initialize(self, **kwargs):
@@ -271,13 +264,15 @@ class SoundMixerClass:
         self.musicChannel = _Channel(self, -1)
         self.masterGain = 1.0
         self._savedMasterGain = 1.0
-        self._randomSoundAvailable = True
+        self._randomSoundAvailable = False
         self._muted = False
         self._soundCache = {}               # path -> _Source
         self._musicCache = (None, None)     # (path, _Source) of the last music decoded
         self._musicToken = 0
         self._musicPending = False
         self._callbackErrorLogged = False
+        self.musicSource = os.getcwd()
+        self.soundSource = os.getcwd()
 
         self.soundChannels = dict()  # Dictionary of sound name -> _Channel
         self.standardVolume = 5      # 0-10
@@ -546,8 +541,7 @@ class SoundMixerClass:
     def setupMixer(self):
         """Preload sounds so the first play has no decode delay."""
         self.loadSounds(**self.sounds)
-
-    setupPygame = setupMixer  # backward-compatible name
+        self.loadMusicFiles(**self.music)
 
     def quit(self, *args, **kwargs):
         with self._lock:

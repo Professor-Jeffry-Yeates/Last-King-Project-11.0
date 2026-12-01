@@ -7,14 +7,14 @@
         {"Name":"Danger","Resource":"Horror_41"},
         {"Name":"Sadness","Resource":"Doom_Full"},
         {"Name":"Revolution","Resource":"Adventure_1"},
-        {"Name":"Prairie_breeze","Resource":"Prairie_Breeze"},
+        {"Name":"Prairie_Breeze","Resource":"Prairie_Breeze"},
         {"Name":"Market","Resource":"Market"},
-        {"Name":"Desolate_wind","Resource":"Desolate_Wind"},
+        {"Name":"Desolate_Wind","Resource":"Desolate_Wind"},
         {"Name":"Eruption","Resource":"Eruption"},
         {"Name":"Volcano","Resource":"Volcano"},
         {"Name":"Forest","Resource":"Forest"},
         {"Name":"Marsh","Resource":"Marsh"},
-        {"Name":"Ocean_storm","Resource":"Ocean_Storm"},
+        {"Name":"Ocean_Storm","Resource":"Ocean_Storm"},
         {"Name":"Beach","Resource":"Ocean_Malibu"}
     ],
     "Sounds": [
@@ -30,12 +30,14 @@
         "Music": "Theme_01(Dungeon),Theme_02(Revolution),Theme_03(Sadness),Theme_04(Danger)",
         "Sounds": "Drip_01(Drip),Bubbles_10(Draining),Rumble_01(Snore),Chain_02(Chains)",
         "Random": "Rous_skitter_18(30-60),Laugh_05(100-400)",
-        "Default": true
+        "Default": "Theme_01",
+        "DefaultSoundtrack":true
       },
       {
         "Theme": "Quest",
-        "Music": "Theme_01(Prairie_breeze),Theme_02(Market),Theme_03(Desolate_wind),Theme_04(Fantasy_wind),Theme_05(Eruption),Theme_06(Volcano),Theme_07(Forest),Theme_08(Ocean_Storm),Theme_09(Beach)",
-        "Sounds": "Last_King_Door(Door)"
+        "Music": "Theme_01(Prairie_Breeze),Theme_02(Market),Theme_03(Desolate_Wind),Theme_04(Fantasy_Wind),Theme_05(Eruption),Theme_06(Volcano),Theme_07(Forest),Theme_08(Ocean_Storm),Theme_09(Beach)",
+        "Sounds": "Last_King_Door(Door)",
+        "Default": "Theme_03"
       }
     ],
     "NPCs": [
