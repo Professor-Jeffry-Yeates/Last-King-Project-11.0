@@ -941,7 +941,6 @@ class Canvas():
             x -= self.root.winfo_rootx()
             y -= self.root.winfo_rooty()
         return (x,y)
-    
     def currentValues( self, point, *list ):
         """Return the current return-values of the list of objects as a dictionary, including if an object was Selected."""
         data = dict()
@@ -4415,6 +4414,8 @@ class BasicButton(GenericObject, ActionInterface):
             elif buttonAttribute == "circle": # Bad click results if not a circle in a square
                 self.circle = (value == True)
             elif buttonAttribute == "squarecle":
+                self.squarecle = (value == True)
+            elif buttonAttribute == "squaricle":
                 self.squarecle = (value == True)
             elif buttonAttribute == "group":
                 self.group = value

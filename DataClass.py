@@ -1814,18 +1814,21 @@ class DataClass():
         """
         highlights = [f"{self.nickname}; AKA:{self.studentName} with Login: {self.userName}"]
         winning = self.player.getHistory('Game_Won', False)
-        score = self.player.getHistory('Game_Score', 0) * 33.4
-        if score == 0:
+        # Game_Score is set when winning by points so a high score is not lost later on
+        gameRules = self.quiz.dictionary
+        coinGoal = gameRules.get("Coin Goal", 10)
+        if coinGoal <= 0: coinGoal = 1 # Protect from a div/0 error
+        averageScore = self.player.getHistory('Game_Score', 0)
+        if averageScore == 0: 
             rewardHistory = self.rewardBox.currentStatus()
-            gameRules = self.quiz.dictionary
-            coinGoal = gameRules.get("Coin Goal", 10)
-            if coinGoal <= 0: coinGoal = 1 # Protect from a div/0 error
             gold = rewardHistory.get("gold", 0)
             silver = rewardHistory.get("silver", 0)
             copper = rewardHistory.get("copper", 0)
             winning = ( gold >= coinGoal and silver >= coinGoal and copper >= coinGoal )
-            score = int((min(1.0,int(gold/coinGoal)) + min(1.0,int(silver/coinGoal)) + min(1.0,int(copper/coinGoal))+ 0.1)*33.4)
-        result = "You won! 100"+'%'+" of the goal" if winning else f"You did not win it all! {score}% of the goal"
+            averageScore = ((gold + silver + copper)/3)
+        if averageScore >= coinGoal: winning = True
+        averagePercentage = int((averageScore / coinGoal) * 100)
+        result = "You won! 100"+'%'+" of the goal" if winning else f"You did not win it all! {averagePercentage}% of the goal"
         scoring = rewardHistory.get("status", None)
       
         goldPlural = "s" if gold != 1 else ""

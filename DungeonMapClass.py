@@ -91,10 +91,18 @@ class DungeonMapClass():
         copper = rewardStatus["copper"]
         quiz = self.data.getResource('quiz')
         coinGoal = quiz["Coin Goal"]
-        torchesLeft = self.player.getHistory('Torches_Left', 0)
         if coinGoal == 0: coinGoal = 1 # Protect from a div/0 error
-        gameScorePercentage = (min(1.0,int(gold/coinGoal)) + min(1.0,int(silver/coinGoal)) + min(1.0,int(copper/coinGoal))+ 0.1)*33.4
-        gameScore = int(gameScorePercentage)
+        torchesLeft = self.player.getHistory('Torches_Left', 0)
+        rewardHistory = self.rewardBox.currentStatus()
+        gameScore = rewardHistory.get("Game_Score", 0)
+        if gameScore == 0: 
+            gold = rewardHistory.get("gold", 0)
+            silver = rewardHistory.get("silver", 0)
+            copper = rewardHistory.get("copper", 0)
+            gameScore = ((gold + silver + copper)/3)
+            rewardHistory["Game_Score"] = gameScore
+        
+        gameScorePercentage = int((gameScore // coinGoal) * 100)
         gameWon = True if rewardStatus["coinsCollected"] else (gameScore > 0)
         self.player.recordHistory(GameScore=gameScore, Percentage=gameScorePercentage, GameWon=gameWon) 
 

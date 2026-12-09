@@ -311,41 +311,41 @@ class DebuggingClass():
                             background="LightBx_n",font=("TKDefaultFont", 16))
         # OK button to take entry and open the object in its starting location (based on searching All_Objects.json, questions and places)
         self.loadButton = CanvasButton(self.canvas, Point(x_10, y_4 ), Point(x_13, y_5) , "Load", action=loadObjectFromEntry, 
-                            font=("TKDefaultFont", 16), squaricle=True, dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, dragging=self.draggingSpecificallyAllowed)
         # Text to show object center location
         backgroundBox = Rectangle(self.canvas, x_1, y_4, x_8, y_6, fill="White", width=1)
         centerText = Text(self.canvas, x_2, y_5, text="Center:", font=("TKDefaultFont", 16))
         self.objectLocation = Text(self.canvas, x_4, y_5, text="", font=("TKDefaultFont", 16))
         # Clear button to clear the control area
         self.clearButton = CanvasButton(self.canvas, Point(x_10, y_5), Point(x_13, y_6 ), "Clear", action=clearCurrentObject, 
-                            font=("TKDefaultFont", 16), squaricle=True, dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, dragging=self.draggingSpecificallyAllowed)
         # Button to make images red
         self.redButton = CanvasButton(self.canvas, Point(x_10, y_6 ), Point(x_13, y_7 ), "Red Image", action=makeImagesRed, 
-                            font=("TKDefaultFont", 16), squaricle=True, toggle=("Red"), dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, toggle=("Red"), dragging=self.draggingSpecificallyAllowed)
         # Toggle Button to make flying possible
         self.flyingButton = CanvasButton(self.canvas, Point(x_10, y_8), Point(x_13, y_9 ), "Flying", action=controlFlying, 
-                            font=("TKDefaultFont", 16), squaricle=True, toggle=("Red"), dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, toggle=("Red"), dragging=self.draggingSpecificallyAllowed)
         # Toggle Button to make invisible objects visible (go throu list to change color and border)
         self.visibleButton = CanvasButton(self.canvas, Point(x_10, y_9 ), Point(x_13, y_10 ), "Visible", action=controlVisible, 
-                            font=("TKDefaultFont", 16), squaricle=True, toggle=("Red"), dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, toggle=("Red"), dragging=self.draggingSpecificallyAllowed)
         
         # OK button to take entry and open the object in its starting location (based on searching All_Objects.json, questions and places)
         self.epilogButton = CanvasButton(self.canvas, Point(x_10, y_10 ), Point(x_13, y_11) , "Epilogue", action=loadEpilogIntoInstructions, 
-                            font=("TKDefaultFont", 16), squaricle=True, dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, dragging=self.draggingSpecificallyAllowed)
         ### Second Group
         # Damage your sword
         self.damageButton = CanvasButton(self.canvas, Point(x_6, y_8 ), Point(x_9+10, y_9) , "New Weapon", action=changeWeapon, 
-                            font=("TKDefaultFont", 16), squaricle=True, dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, dragging=self.draggingSpecificallyAllowed)
         
         self.torchButton = CanvasButton(self.canvas, Point(x_6, y_9 ), Point(x_9+10, y_10) , "Torches", action=changeTorches, 
-                            font=("TKDefaultFont", 16), squaricle=True, fill="LightGreen", dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, fill="LightGreen", dragging=self.draggingSpecificallyAllowed)
         
         self.goldButton = CanvasButton(self.canvas, Point(x_4, y_10 ), Point(x_6, y_11) , "Gold", action=changeGold, 
-                            font=("TKDefaultFont", 16), squaricle=True, fill="LightGreen", dragging=self.draggingSpecificallyAllowed)        
+                            font=("TKDefaultFont", 16), squarecle=True, fill="LightGreen", dragging=self.draggingSpecificallyAllowed)        
         self.silverButton = CanvasButton(self.canvas, Point(x_6, y_10 ), Point(x_8, y_11) , "Silver", action=changeSilver, 
-                            font=("TKDefaultFont", 16), squaricle=True, fill="LightGreen", dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, fill="LightGreen", dragging=self.draggingSpecificallyAllowed)
         self.copperButton = CanvasButton(self.canvas, Point(x_8, y_10 ), Point(x_10, y_11) , "Copper", action=changeCopper, 
-                            font=("TKDefaultFont", 16), squaricle=True, fill="LightGreen", dragging=self.draggingSpecificallyAllowed)
+                            font=("TKDefaultFont", 16), squarecle=True, fill="LightGreen", dragging=self.draggingSpecificallyAllowed)
         circleNumberText = Text(self.canvas, x_7, y_11+10, text="Change using the circle number", font=("TKDefaultFont", 10))
         
         # Used to remove htem
