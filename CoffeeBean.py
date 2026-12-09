@@ -45,8 +45,23 @@ class BasicWidget():
         self.command = None
         self.actions = []
         self.dictionary = self.combineDictionaries( dictionaries, dictionary)
+        self.updateFontToTuple(self.dictionary, key='textfont' )
+        self.updateFontToTuple(self.dictionary)
         self.setAttributes()
 
+    def updateFontToTuple(self, dictionary, key="font"):
+        """Update the font format in the provided dictionary to a tuple, list, or a string"""
+        if key in dictionary:
+            font = dictionary[key]
+            if isinstance(font, str):
+                fontContents = font.split()
+                for item in fontContents:
+                    if item.isdigit():
+                        item = int(item)
+                dictionary[key] = (*fontContents,)
+            elif isinstance(font, list):
+                dictionary[key] = (*font,)
+    
     # Static and Class Methods
     def defineSticky(self, value):
         if self.pack:

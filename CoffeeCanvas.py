@@ -1205,6 +1205,7 @@ class GenericObject():
         self.bindingAllowed = canvas.bindingAllowed if 'bindingallowed' not in self.configuration else self.configuration.pop('bindingallowed') # Allow binding of actions to the object as opposed to checking manually for a selection
         self.actions = []        
         actions = self.configuration.get('action', None)
+        self.updateFontToTuple(self.configuration)
         self.saveObjectActions(actions)
 
     def __eq__(self, object):
@@ -1740,7 +1741,29 @@ class GenericObject():
                         clickedUpon = True
                         self.callActions()
                         break
-        return clickedUpon                          
+        return clickedUpon         
+
+    def updateFontToTuple(self, dictionary, key="font"):
+        """Update the font format in the provided dictionary to a tuple, list, or a string"""
+        if key in dictionary:
+            font = dictionary[key]
+            if isinstance(font, str):
+                fontContents = font.split()
+                for item in fontContents:
+                    if item.isdigit():
+                        item = int(item)
+                dictionary[key] = (*fontContents,)
+            elif isinstance(font, list):
+                dictionary[key] = (*font,)
+        
+    def updateFontToString(self, dictionary, key="font"):
+        """Update the font format in the provided dictionary to a tuple, list, or a string"""
+        if key in dictionary:
+            font = dictionary[key]
+            if isinstance(font, tuple):
+                dictionary[key] = " ".join([str(x) for x in font])
+            elif isinstance(font, list):
+                dictionary[key] = " ".join([str(x) for x in font])
 
 class DragInfoClass():
     def __init__(self, object, dictionary):
@@ -2880,7 +2903,7 @@ class Arc(GenericObject):
      DICTIONARY:
         fill: color of object
         Outline characteristics of 'outline','width','dash','dashoffset','joinstyle','splinesteps','stipple'
-        'smooth=True': smoothes the outline of corners (used in squaricles)
+        'smooth=True': smoothes the outline of corners (used in squarecles/squaricles)
         state: 'normal' or 'hidden' for the visibility of the object
         tags: list of tags for the object used by Tkinter
         autoDraw=True: Drawn automatically after creation, otherwise the draw() function is needed
@@ -2931,7 +2954,7 @@ class Line(GenericObject):
      DICTIONARY:
         fill: color of object
         Outline characteristics of 'outline','width','dash','dashoffset','joinstyle','splinesteps','stipple'
-        'smooth=True': smoothes the outline of corners (used in squaricles)
+        'smooth=True': smoothes the outline of corners (used in squarecles/squaricles)
         state: 'normal' or 'hidden' for the visibility of the object
         tags: list of tags for the object used by Tkinter
         autoDraw=True: Drawn automatically after creation, otherwise the draw() function is needed
@@ -2977,7 +3000,7 @@ class MultipleLines(GenericObject):
      DICTIONARY:
         fill: color of object
         Outline characteristics of 'outline','width','dash','dashoffset','joinstyle','splinesteps','stipple'
-        'smooth=True': smoothes the outline of corners (used in squaricles)
+        'smooth=True': smoothes the outline of corners (used in squarecles/squaricles)
         state: 'normal' or 'hidden' for the visibility of the object
         tags: list of tags for the object used by Tkinter
         autoDraw=True: Drawn automatically after creation, otherwise the draw() function is needed
@@ -3032,7 +3055,7 @@ class Rectangle(GenericObject):
      DICTIONARY:
         fill: color of object
         Outline characteristics of 'outline','width','dash','dashoffset','joinstyle','splinesteps','stipple'
-        'smooth=True': smoothes the outline of corners (used in squaricles)
+        'smooth=True': smoothes the outline of corners (used in squarecles/squaricles)
         state: 'normal' or 'hidden' for the visibility of the object
         tags: list of tags for the object used by Tkinter
         autoDraw=True: Drawn automatically after creation, otherwise the draw() function is needed
@@ -3079,7 +3102,7 @@ class Circle(GenericObject):
      DICTIONARY:
         fill: color of object
         Outline characteristics of 'outline','width','dash','dashoffset','joinstyle','splinesteps','stipple'
-        'smooth=True': smoothes the outline of corners (used in squaricles)
+        'smooth=True': smoothes the outline of corners (used in squarecles/squaricles)
         state: 'normal' or 'hidden' for the visibility of the object
         tags: list of tags for the object used by Tkinter
         autoDraw=True: Drawn automatically after creation, otherwise the draw() function is needed
@@ -3162,7 +3185,7 @@ class Oval(GenericObject):
      DICTIONARY:
         fill: color of object
         Outline characteristics of 'outline','width','dash','dashoffset','joinstyle','splinesteps','stipple'
-        'smooth=True': smoothes the outline of corners (used in squaricles)
+        'smooth=True': smoothes the outline of corners (used in squarecles/squaricles)
         state: 'normal' or 'hidden' for the visibility of the object
         tags: list of tags for the object used by Tkinter
         autoDraw=True: Drawn automatically after creation, otherwise the draw() function is needed
@@ -3205,10 +3228,11 @@ class Polygon(GenericObject):
      DICTIONARY:
         fill: color of object
         Outline characteristics of 'outline','width','dash','dashoffset','joinstyle','splinesteps','stipple'
-        'smooth=True': smoothes the outline of corners (used in squaricles)
+        'smooth=True': smoothes the outline of corners (used in squarecles/squaricles)
         state: 'normal' or 'hidden' for the visibility of the object
         tags: list of tags for the object used by Tkinter
-        squaricle=True: Make a squaricle polygon using the two provided points
+        squarecle=True: Make a squarecles/squaricles polygon using the two provided points
+        squaricle=True: Make a squarecles/squaricles polygon using the two provided points
         autoDraw=True: Drawn automatically after creation, otherwise the draw() function is needed
     DEFAULTS:
         fill=Black, outline=Black, width=1
@@ -3218,7 +3242,7 @@ class Polygon(GenericObject):
 
     def __init__(self, canvas, *args, **kwargs):
         super().__init__(canvas, *args, **kwargs)
-        self._adjustShapeForSquaricle()
+        self._adjustShapeForSquarecle()
         defaultParameters = dict(fill=canvas.colors["Black"], outline=canvas.colors["Black"], width=1)
         self.initializeShape(defaultParameters, Polygon.allowedParameters)
 
@@ -3247,9 +3271,9 @@ class Polygon(GenericObject):
         other.arguments = self.arguments.copy()
         return other
     
-    def squaricleList(point1, point2):
-        ''' Used to make a squaricle shape (rounded rectangle common for buttons).  Example:
-        shape = Polygon.squaricleList( Point(100,100),Point(120,220) ).
+    def squarecleList(point1, point2):
+        ''' Used to make a squarecle shape (rounded rectangle common for buttons).  Example:
+        shape = Polygon.squarecleList( Point(100,100),Point(120,220) ).
         NOTE: This function can be called ffrom other classes or code.        
         '''
         p1 = Point( round(point1.x,0), round(point1.y,0) ) # round() used to prevent floating point errors in drawinf lines
@@ -3265,13 +3289,13 @@ class Polygon(GenericObject):
             (p3.x-step,p3.y),(p4.x+step,p3.y),(p4.x,p4.y),
             (p4.x,p4.y-step),(p4.x,p1.y+step)]
         return polygonList
-    squaricleList = staticmethod(squaricleList)
+    squarecleList = staticmethod(squarecleList)
 
-    def _adjustShapeForSquaricle(self):
-        """Check for a squaricle shape and replace it with a list of points"""
-        if "squaricle" in self.configuration and len(self.arguments) == 2:
+    def _adjustShapeForSquarecle(self):
+        """Check for a squarecle/squaricle shape and replace it with a list of points"""
+        if ("squarecle" in self.configuration or "squaricle" in self.configuration) and len(self.arguments) == 2:
             self.configuration['smooth'] = True
-            self.arguments = self.squaricleList(self.arguments[0], self.arguments[1])
+            self.arguments = self.squarecleList(self.arguments[0], self.arguments[1])
 
     def _rotatePolygon(points, angle, centerPoint): # stackOverflow by PM 2Ring
         """Rotate a list of points counterclockwise by a given angle around a given center.
@@ -3315,9 +3339,9 @@ class Polygon(GenericObject):
         dy = y - center.y
         self.move(dx, dy) # Jump does not work well with a polygon
 
-class Squaricle(Polygon):
-    """A SquariclePolygon is a polygon in the shape of a squaricle (rounded rectangle).
-    Use example: squaricle = SquariclePolygon(canvas, (100,100),(120,120), fill="red", outline="black", width=2)
+class Squarecle(Polygon):
+    """A SquariclePolygon is a polygon in the shape of a Squarecle (rounded rectangle).
+    Use example: Squarecle = SquareclePolygon(canvas, (100,100),(120,120), fill="red", outline="black", width=2)
                       
      REQUIRED ARGUMENTS:
         canvas: The canvas object is placed upon
@@ -3327,7 +3351,7 @@ class Squaricle(Polygon):
      DICTIONARY:
         fill: color of object
         Outline characteristics of 'outline','width','dash','dashoffset','joinstyle','splinesteps','stipple'
-        'smooth=True': smoothes the outline of corners (used in squaricles)
+        'smooth=True': smoothes the outline of corners (used in squarecles)
         state: 'normal' or 'hidden' for the visibility of the object
         tags: list of tags for the object used by Tkinter
         autoDraw=True: Drawn automatically after creation, otherwise the draw() function is needed
@@ -3335,13 +3359,18 @@ class Squaricle(Polygon):
         fill=None, outline=Black, width=1
         """
     def __init__(self, canvas, *args, **kwargs):
-        kwargs['squaricle'] = True
+        kwargs['squarecle'] = True
         super().__init__(canvas, *args, **kwargs)   
-        self.code += f"#Squaricle-"
+        self.code += f"#Squarecle-"
 
     def __str__(self):
         text = super().__str__()
         return f"Squaricle {text})"
+
+class Squaricle(Squarecle):
+    def __init__(self, canvas, *args, **kwargs):
+        super().__init__(canvas, *args, **kwargs)  
+
 class Text(GenericObject):
     """A Text is a string of text with a modifiable font, size, and color.  
     Anchor determines 2D justication. Example of anchor: 
@@ -3832,7 +3861,7 @@ class SmartRectangle(Rectangle, ActionInterface):
         super().__init__(canvas, *args, **kwargs)
         ActionInterface.__init__(self, canvas, kwargs)
 
-class SmartSquaricle(Squaricle, ActionInterface):
+class SmartSquarecle(Squarecle, ActionInterface):
     def __init__(self, canvas, *args, **kwargs):
         super().__init__(canvas, *args, **kwargs)
         ActionInterface.__init__(self, canvas, kwargs)
@@ -4225,7 +4254,7 @@ class BasicButton(GenericObject, ActionInterface):
             pushbutton: Color of a pushbutton when selected, also set a delay
             name: Name for the button, defaults to the text
             circle: Button is a circle
-            squaricle: Button is a squaricle
+            squarecle: Button is a squarecle
         TEXT:
             face or font: Font for the button text, default is "TkDefaultFont 12" with no styling
             color,fontcolor,fill: Color of the text, defaulrt is Black
@@ -4259,7 +4288,7 @@ class BasicButton(GenericObject, ActionInterface):
         self.label = None # Text label on button
         self.center = None # Center of the button
         self.circle = False # Click on a circle instead of a rectangle
-        self.squaricle = False # Click on a squaricle instead of a rectangle
+        self.squarecle = False # Click on a squarecle instead of a rectangle
         self.radius = 0 # Radius of a circle taken from p2
 
         # Now save button characteristics
@@ -4377,8 +4406,8 @@ class BasicButton(GenericObject, ActionInterface):
                 self.name = value
             elif buttonAttribute == "circle": # Bad click results if not a circle in a square
                 self.circle = (value == True)
-            elif buttonAttribute == "squaricle":
-                self.squaricle = (value == True)
+            elif buttonAttribute == "squarecle":
+                self.squarecle = (value == True)
             elif buttonAttribute == "group":
                 self.group = value
                 if value is not None: self.group.addItem(self)
@@ -4530,8 +4559,8 @@ class CanvasButton(BasicButton):
                                 width=self.lineWidth, fill=self.buttonColor,
                                 outline=self.outline, autoDraw=False, dragging=self.dragActive)
                 
-        elif self.squaricle:
-            self.shape = SmartSquaricle(self.canvas, self.p1, self.p2, squaricle=True, 
+        elif self.squarecle:
+            self.shape = SmartSquarecle(self.canvas, self.p1, self.p2, squarecle=True, 
                                 fill=self.buttonColor, width=self.lineWidth,  
                                 outline=self.outline, autoDraw=False, dragging=self.dragActive)
         elif self.circle:
@@ -4676,7 +4705,7 @@ class CancelButton(CanvasButton):
         Center: center or default to the left
     DEFAULTS:
         Button color: red, Pushbutton text color: white, Bush button color when pushed: White
-        push button text color when pushed: Red, Button shape is squaricle 
+        push button text color when pushed: Red, Button shape is squarecle 
     """
     def __init__( self, canvas, *args, **dictionary):
 
@@ -4704,7 +4733,7 @@ class CancelButton(CanvasButton):
         if "text" in cancelDictionary: del cancelDictionary["text"]
         self.addMissingKeyValuePairs( cancelDictionary, color=canvas.colors["White"], 
                                      pushText=canvas.colors["Red"], pushbutton=canvas.colors["White"], 
-                                     fill=canvas.colors["Red"], lineWidth=2, squaricle=True )
+                                     fill=canvas.colors["Red"], lineWidth=2, squarecle=True )
         cancelDictionary["font"] = useFont
         super().__init__(canvas, p1, p2, text, **cancelDictionary)
 
@@ -4728,7 +4757,7 @@ class OKButton(CanvasButton):
         Center: center or default to the right
     DEFAULTS:
         Button color: white, Pushbutton text color: black, Bush button color when pushed: black
-        push button text color when pushed: white, Button shape is squaricle 
+        push button text color when pushed: white, Button shape is squarecle 
     """
     def __init__( self, canvas, *args, **dictionary):
         
@@ -4752,7 +4781,7 @@ class OKButton(CanvasButton):
             p2.y += halfHeight
         
         OkDictionary = dict(color=canvas.colors["Black"], lineWidth=2, pushText=canvas.colors["White"], font=useFont, action=action,
-                       fill=canvas.colors["White"], pushbutton=canvas.colors["Black"], squaricle=True)
+                       fill=canvas.colors["White"], pushbutton=canvas.colors["Black"], squarecle=True)
         super().__init__(canvas, p1, p2, OkText, **OkDictionary)
 
     def undraw(self):
@@ -4779,6 +4808,7 @@ class Popup():
         self.canvas = canvas
         self.panel = Panel() # Manages graphics in the OK area
         OkText = dictionary.get("OkText", "OK" )
+        self.updateFontToString(dictionary)
         font = dictionary.get("font", "TkDefaultFont 18")
         center = dictionary.get("center", False)
 
@@ -4817,9 +4847,18 @@ class Popup():
         actionList = [deactivatePopup]
         if "action" in dictionary and dictionary["action"] is not None:
             actionList.append(dictionary["action"])
-        self.box = Polygon(self.canvas, p1, newP2, squaricle=True, fill=self.background, width=2, outline=self.foreground)
+        self.box = Polygon(self.canvas, p1, newP2, squarecle=True, fill=self.background, width=2, outline=self.foreground)
         self.okButton = OKButton(self.canvas, buttonP1, buttonP2, OkText=OkText, action=actionList, font=font)
         self.panel.addListToLists([self.box,self.okButton])
+        
+    def updateFontToString(self, dictionary, key="font"):
+        """Update the font format in the provided dictionary to a tuple, list, or a string"""
+        if key in dictionary:
+            font = dictionary[key]
+            if isinstance(font, tuple):
+                dictionary[key] = " ".join([str(x) for x in font])
+            elif isinstance(font, list):
+                dictionary[key] = " ".join([str(x) for x in font])
 
     def getMouse(self):
         """If on manual control, wait for a mouse click and return the return-value of the button clicked"""
@@ -4996,6 +5035,7 @@ class CountdownTimer():
         outline = dictionary.get("outline", "Black")
         self.outline = canvas.colors.get(outline, outline)
 
+        self.updateFontToString(dictionary)
         self.font = dictionary.get("font", "Ariel 60 bold" )
         self.width = dictionary.get("width", 2 )
         self.count = dictionary.get("count", 3 )
@@ -5015,7 +5055,16 @@ class CountdownTimer():
         else:
             self.text.undraw()
             self.circle.undraw()
-
+ 
+    def updateFontToString(self, dictionary, key="font"):
+        """Update the font format in the provided dictionary to a tuple, list, or a string"""
+        if key in dictionary:
+            font = dictionary[key]
+            if isinstance(font, tuple):
+                dictionary[key] = " ".join([str(x) for x in font])
+            elif isinstance(font, list):
+                dictionary[key] = " ".join([str(x) for x in font])
+    
     def startCountdownTimer(self):
         """Start the countdown timer.  If independent, the main thread will run a separate thread and the main
         program will continue in parallel.  Note that the main thead may not use .sleep() when using Tkinter graphics.
@@ -5047,6 +5096,8 @@ class CanvasTextBox(ActionInterface):
         text = kwargs.pop('text', "Missing text")
         label = kwargs.pop('label', "Missing Label")
         self.tags = kwargs.pop('tags', "canvastextbox")
+        
+        self.updateFontToTuple(kwargs)
         standardFont = kwargs.pop('font', ("TkDefaultFont", 12))
         scrolling = kwargs.pop('scrolling', True)
         defaultKind = "vertical" if scrolling else None
@@ -5083,6 +5134,19 @@ class CanvasTextBox(ActionInterface):
         if not copyPaste: # NOTE: Not working
             self.canvas.forEventAddFunction('<Key>', self.ctrlEvent)
             self.textBoxArea.widget.bind("<Key>", lambda e: self.ctrlEvent)
+    
+    def updateFontToTuple(self, dictionary, key="font"):
+        """Update the font format in the provided dictionary to a tuple, list, or a string"""
+        if key in dictionary:
+            font = dictionary[key]
+            if isinstance(font, str):
+                fontContents = font.split()
+                for item in fontContents:
+                    if item.isdigit():
+                        item = int(item)
+                dictionary[key] = (*fontContents,)
+            elif isinstance(font, list):
+                dictionary[key] = (*font,)
 
     def ctrlEvent(self, event):
         if event.state == 4:
