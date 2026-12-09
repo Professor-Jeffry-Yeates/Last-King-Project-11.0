@@ -933,6 +933,14 @@ class Canvas():
             if item.clicked(point):
                 return item
         return None
+    def cursorPosition(self, absolute=False):
+        """Return the cursor (x,y) coordinate relative to the root window or absolute to the screen"""
+        x = self.root.winfo_pointerx()
+        y = self.root.winfo_pointery()
+        if absolute:
+            x -= self.root.winfo_rootx()
+            y -= self.root.winfo_rooty()
+        return (x,y)
     
     def currentValues( self, point, *list ):
         """Return the current return-values of the list of objects as a dictionary, including if an object was Selected."""
