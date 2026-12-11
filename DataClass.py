@@ -461,7 +461,6 @@ class DataClass():
                 itemDictionary.setdefault("Size", [12,30])
                 itemDictionary.setdefault("Polygon", None) # Can be an invisible object with [points...]
 
-    
     def displayPreplayerObjects(self, map, displayDarkness=True):
         """ Display all objects that are below the player, such as the map, paths, and treasure. """
          
@@ -534,9 +533,7 @@ class DataClass():
                 if purpose.lower() == "dragon":
                     self.establishDragonColor(objectDictionary)
                 filename = objectDictionary["File"]
-                objectCoord = coord
-                coord = map.convertMapCoordinatesToStandard(objectCoord)
-                theObject = MapImage(map, objectCoord, path=self.objectsPath, file=filename, name=name, transport=transport, autoDraw=autoDraw )
+                theObject = MapImage(map, coord, path=self.objectsPath, file=filename, name=name, transport=transport, autoDraw=autoDraw )
                 # Used to label each darkness for finding on the map during debugging
                 # if purpose.lower() == "darkness":
                 #     labeling = Text(self.map.canvas, objectCoord, text=f"{name}:({objectCoord[0]},{objectCoord[1]})", font=("TKDefaultFont", 9), color="White",
@@ -566,6 +563,81 @@ class DataClass():
             theObject = MapImage(map, coord, path=contentPath, file=file, transport=transport )
             # Post-player objects cannot be touched so they have no functions to connect: self.data.connectFunctions(theObject, objectDictionary)
         map.canvas.update()
+
+    def resetObjectPositions(self, map ):
+        """Check all object locations and move if incorrect. Seems to happen to darkeness more than treasure."""
+        change = False
+        
+        # Get basic info on all objects
+        print("self.object",20*"-")
+        for objectDictionary in self.objects:
+            self.resetObjectDetails(map, objectDictionary)
+        
+        print("self.postPlayerObjects",20*"-")
+        for objectDictionary in self.postPlayerObjects:
+            self.resetObjectDetails(map, objectDictionary)
+    
+    def resetObjectDetails(self, map, objectDictionary):
+        change = False
+        name = objectDictionary.get("Name", "")
+        purpose = objectDictionary.get("Purpose",None)
+        if purpose is not None: purpose = purpose.lower() 
+        coord = objectDictionary.get("Map",None)
+        theObject = objectDictionary.get("MapObject",None) 
+        polygon = objectDictionary.get("Polygon", None)
+        if len(coord) == 0: polygon = None  
+        
+        # Polygons and rectangles
+        if polygon is not None:
+            pass
+        
+        elif theObject is not None:
+            x,y = theObject.p1.x, theObject.p1.y
+            width = theObject.imageWidth if hasattr(theObject,'imageWidth') else 0
+            height = theObject.imageHeight if hasattr(theObject,'imageHeight') else 0
+            try:
+                coordinates = theObject.getBoundingBox()
+            except:
+                width = theObject.imageWidth
+                height = theObject.imageHeight
+                print(f"{purpose} {name} dimensions {width}x{height} at unknown location should be at ({x},{y})")
+                return
+                                
+            if len(coordinates) == 2:
+                x1 = coordinates[0]
+                y1 = coordinates[1]
+            elif len(coordinates) == 4:
+                x1 = (coordinates[0]+coordinates[2])//2
+                y1 = (coordinates[1]+coordinates[3])//2
+            else:
+                x1,y1 = x,y
+                print(f"Wrong number of coordinate {len(coordinates)}")
+            newPoint = map.convertStandardToMapCoordinates(x1, y1)
+            wrongPlacement = x1 != x or y1 != y
+            if wrongPlacement:
+                change = True
+                print(f"{purpose} {name} dimensions {width}x{height} at ({coordinates} should be at ({x},{y})")
+
+            else:
+                print(f"{purpose} {name} correctly at ({coordinates}")
+            match purpose:
+                    case "invisible": 
+                        pass
+                    case "darkness":
+                        #theObject.jump(x,y)
+                        pass
+                    case "treasure":
+                        pass
+                    # Everything else is a mapImage object - generally an image
+                    case _:
+                        pass   
+                                
+        return change
+        
+        
+        
+        
+        
 
     def returnClassfrom(self, kindOfNpc):
         """Return the class to use for the NPC, if it exists."""

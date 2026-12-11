@@ -62,6 +62,10 @@ class PlayersMapClass():
         self.map.removeCoverMap()
         timers = self.data.getResource("timers")
         timers.registerMap( self.map )
+        
+        # Now check object locations
+        if self.data.debugging.active:
+            data.resetObjectPositions(self.map)
          
     def undraw(self):
         """ Remove all the graphics"""
