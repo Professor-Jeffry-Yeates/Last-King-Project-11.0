@@ -6,7 +6,7 @@ prompting
 inclining
 moving
 stirring
-propeling
+propelling
 encouraging
 persuading
 convincing
@@ -26,7 +26,7 @@ pushing
 pressing
 bullying
 intimidating
-compeling
+compelling
 necessitating
 determining
 directing
@@ -41,7 +41,7 @@ summoning
 beckoning
 enticing
 obligating
-decreing
+decreeing
 enjoining
 prescribing
 stipulating

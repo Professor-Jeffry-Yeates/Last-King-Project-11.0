@@ -1,6 +1,6 @@
 a battered wooden chest bound in iron
 a cracked and smashed stone table stained with old wax
-a mossy barrel which staied the floor with leaked ale
+a mossy barrel which stained the floor with leaked ale
 a sturdy oak table scarred by blade and bite marks
 a faded tapestry depicting a forgotten battle
 a gilded mirror clouded with age
@@ -18,7 +18,7 @@ a battered shield emblazoned with a faded crest
 a brass oil lamp glowing with a dim magical light
 a broken lute missing several strings
 a stone pedestal supporting a glowing orb
-a rickety ladder leaning agaist a wall
+a rickety ladder leaning against a wall
 a pile of bones tangled with rusted chains
 a stained glass mirror depicting a dragon
 a cracked clay pot filled with dried herbs

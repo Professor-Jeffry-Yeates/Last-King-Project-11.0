@@ -10,7 +10,7 @@ wee
 slight  
 itsy-bitsy  
 pint-sized  
-teensy-winsy
+teensy-weensy
 pocket-sized  
 short  
 hobbitish

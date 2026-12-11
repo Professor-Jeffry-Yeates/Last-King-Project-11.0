@@ -16,7 +16,7 @@ beggar
 thief
 scoundrel
 rouge
-minstel
+minstrel
 wizard
 sailor
 soldier
@@ -31,6 +31,6 @@ gardner
 tailor
 vagabond
 fool
-assasin
+assassin
 carpenter
 stone mason
