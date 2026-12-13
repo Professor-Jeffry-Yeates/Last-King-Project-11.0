@@ -118,12 +118,14 @@ class BadgesClass():
                         self.torchIcon = None
                         self.iconsInUse['Torch'] = False
                 else:
-                    # Torch may include the optinal amount
+                    if amount == 1:
+                        self.torchIcon.GifSetupFadeOutAndStop(cycles=4)
+                    # Torch may include the optional amount
                     oldicon = self.torchIcon
                     if os.path.exists(iconPathToUse):
                         self.torchIcon = GifLabel( self.badgesFrame, text=f"{amount} X ", image=iconPathToUse, 
-                                               coord=(0,BadgesClass.TORCH_SLOT), font=standardFont, 
-                                              compound=tk.RIGHT, sticky=tk.NSEW)
+                                            coord=(0,BadgesClass.TORCH_SLOT), font=standardFont, 
+                                            compound=tk.RIGHT, sticky=tk.NSEW)
                         if oldicon is not None: oldicon.widget.destroy()
                         self.iconsInUse['Torch'] = True
                     else:

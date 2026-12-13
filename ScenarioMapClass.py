@@ -30,13 +30,13 @@ class ScenarioMapClass():
                size = data.getResource("size")
                scene = EndingSceneClass(canvas, data, *size("scenarioMap"), 
                        finalMessage=size["enterStudent"],
-                       senarioInstructions=size("scenarioInstructions"), 
+                       scenarioInstructions=size("scenarioInstructions"), 
                        returnFunction=returnFunction, showPath=gameSetup.showPath )
     Step 3: Instantiate a scenario class with the scene and the scene to call next. Ex:
-        senarioOne = ScenarioClass(sceneOne, nextScenario=senarioTwo)
+        scenarioOne = ScenarioClass(sceneOne, nextScenario=scenarioTwo)
     Step 4: You may need to do this in reverse order to previous scenes are created before access
     Step 5: Call the first scenario, which then instantiates and runs the scene. Ex:
-        senarioOne.startScene(canvas, data)
+        scenarioOne.startScene(canvas, data)
         canvas.mainloop() 
     """
     
@@ -58,19 +58,19 @@ class ScenarioMapClass():
         instructionText = instructions.format(coinGoal)
         questText = instructionText + " " + quiz["CCU Quest"]
         self.circleSize = 20
-        self.questPlacement = self.dictionary.get("senarioInstructions", [0,0,0,0])
+        self.questPlacement = self.dictionary.get("scenarioInstructions", [0,0,0,0])
         self.questInstructions = InstructionClass( canvas, data, *self.questPlacement, text=questText, label="Quest Instructions")
         self.data.setResource('questInstructions', self.questInstructions)
         self.setupBigMap()
 
     def setupBigMap(self):
         quiz = self.data.getResource('quiz')
-        self.senarioMapDictionary = {'x':self.x, 'y':self.y, 'width': self.width, 'height': self.height, 
+        self.scenarioMapDictionary = {'x':self.x, 'y':self.y, 'width': self.width, 'height': self.height, 
                          'mapImage':quiz["SenarioMap"], 'mapPath':quiz["SenarioMap Path"] }
         tags = self.dictionary.get('tags', "scenario")
-        self.senarioMapDictionary['tags'] = tags
+        self.scenarioMapDictionary['tags'] = tags
 
-        self.map = MapClass(self.canvas, data=self.data, **self.senarioMapDictionary)
+        self.map = MapClass(self.canvas, data=self.data, **self.scenarioMapDictionary)
         self.argumentDictionary={"data":self.data, "map":self.map, "scenario":self}
         targetCircleLocation = quiz.get("Target Location", (0,0))
         playerDotLocation = quiz.get("Splash Location", "Center" )
@@ -92,7 +92,7 @@ class ScenarioMapClass():
 
         # This is the player's dot
         spotSizeRadius = 6
-        senarioMapPlayer = Circle(self.map.canvas, -spotSizeRadius, -spotSizeRadius, spotSizeRadius, spotSizeRadius, fill="Lime")
+        scenarioMapPlayer = Circle(self.map.canvas, -spotSizeRadius, -spotSizeRadius, spotSizeRadius, spotSizeRadius, fill="Lime")
         if targetCircleLocation is not None:
             circleLocation = self.map.convertStandardToMapCoordinates(targetCircleLocation[0], targetCircleLocation[1] )
             self.targetObject = MapCircle(self.map, circleLocation, self.circleSize, fill=None, outline="Red", width=3, action=self.processClosing,
@@ -102,7 +102,7 @@ class ScenarioMapClass():
             coord = self.map.getCurrentCenterLocation()
         else:
             coord = playerDotLocation
-        self.map.setCenterObject( senarioMapPlayer, coord[0], coord[1])
+        self.map.setCenterObject( scenarioMapPlayer, coord[0], coord[1])
         showPath = self.dictionary.get('showPath', False)
 
         # For debugging, show where player can travel on the map (takes several minuites)

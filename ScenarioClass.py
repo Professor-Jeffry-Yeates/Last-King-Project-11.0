@@ -31,7 +31,7 @@ class ScenarioClass():
 #     While .nextFunction is initialized as a default return here, it is set by parameter. 
 #     SceneClass as an uninstantiated class is stored in a ScenarioClass object. 
 #     The .nextFunction() will be an internal ScenarioClass function which  
-#     calls the next senario. SceneClass is instantiated within the SenarioClass 
+#     calls the next scenario. SceneClass is instantiated within the SenarioClass 
 #     when it is called called and not before. It must run its own initializing & exiting code."""
        
 #     def defaultReturn(self, *args):

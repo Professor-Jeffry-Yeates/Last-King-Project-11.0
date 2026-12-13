@@ -25,7 +25,7 @@ class sceneTwo():
     def __init__(self, canvas, data, returnFunction):
         size = data.getResource("size")
         scene = ScenarioMapClass(canvas, data, *size("scenarioMap"),
-                senarioInstructions=size("scenarioInstructions"),
+                scenarioInstructions=size("scenarioInstructions"),
                 miniCompassCoordinates=size("miniCompass"), 
                 returnFunction=returnFunction )
 
@@ -34,7 +34,7 @@ class sceneThree():
     def __init__(self, canvas, data, returnFunction):
         size = data.getResource("size")
         scene = DungeonMapClass(canvas, data, *size("scenarioMap"),
-                senarioInstructions=size("scenarioInstructions"), 
+                scenarioInstructions=size("scenarioInstructions"), 
                 returnFunction=returnFunction, showPath=True )
 
 
@@ -44,14 +44,14 @@ class sceneFour():
         size = data.getResource("size")
         scene = EndingSceneClass(canvas, data, *size("scenarioMap"), 
                 finalMessage=size["enterStudent"],
-                senarioInstructions=size("scenarioInstructions"), 
+                scenarioInstructions=size("scenarioInstructions"), 
                 returnFunction=returnFunction, showPath=gameSetup.showPath )
         
 # Define & start the scenarios
-senarioFour = ScenarioClass(sceneFour)
-senarioThree = ScenarioClass(sceneThree, nextScenario=senarioFour)
-senarioTwo = ScenarioClass(sceneTwo, nextScenario=senarioThree)
-senarioOne = ScenarioClass(sceneOne, nextScenario=senarioTwo)
+scenarioFour = ScenarioClass(sceneFour)
+scenarioThree = ScenarioClass(sceneThree, nextScenario=scenarioFour)
+scenarioTwo = ScenarioClass(sceneTwo, nextScenario=scenarioThree)
+scenarioOne = ScenarioClass(sceneOne, nextScenario=scenarioTwo)
 
-senarioOne.startScene(canvas, data)
+scenarioOne.startScene(canvas, data)
 canvas.mainloop() 

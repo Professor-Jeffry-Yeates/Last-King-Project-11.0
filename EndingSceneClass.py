@@ -27,13 +27,13 @@ class EndingSceneClass():
                size = data.getResource("size")
                scene = EndingSceneClass(canvas, data, *size("scenarioMap"), 
                        finalMessage=size["enterStudent"],
-                       senarioInstructions=size("scenarioInstructions"), 
+                       scenarioInstructions=size("scenarioInstructions"), 
                        returnFunction=returnFunction, showPath=gameSetup.showPath )
     Step 3: Instantiate a scenario class with the scene and the scene to call next. Ex:
-        senarioOne = ScenarioClass(sceneOne, nextScenario=senarioTwo)
+        scenarioOne = ScenarioClass(sceneOne, nextScenario=scenarioTwo)
     Step 4: You may need to do this in reverse order to previous scenes are created before access
     Step 5: Call the first scenario, which then instantiates and runs the scene. Ex:
-        senarioOne.startScene(canvas, data)
+        scenarioOne.startScene(canvas, data)
         canvas.mainloop() 
 
     """
@@ -50,7 +50,7 @@ class EndingSceneClass():
         self.height = height
 
         # Place objects and input use response
-        self.questPlacement = self.dictionary.get("senarioInstructions", [0,0,0,0])
+        self.questPlacement = self.dictionary.get("scenarioInstructions", [0,0,0,0])
         self.finalMessagePlacement = self.dictionary.get("finalMessage", [0,0,0,0])
 
         # Code divided historically
@@ -80,11 +80,11 @@ class EndingSceneClass():
 
         # Make a new map (which is the original map)
         quiz = self.data.getResource('quiz')
-        self.senarioMapDictionary = {'x':self.x, 'y':self.y, 'width': self.width, 'height': self.height, 'mouseOnly':False,
+        self.scenarioMapDictionary = {'x':self.x, 'y':self.y, 'width': self.width, 'height': self.height, 'mouseOnly':False,
                 'mapImage':quiz["SenarioMap"], 'mapPath':quiz["SenarioMap Path"] }
         tags = self.dictionary.get('tags', "scenario")
-        self.senarioMapDictionary['tags'] = tags
-        self.map = MapClass(self.canvas, data=self.data, **self.senarioMapDictionary)
+        self.scenarioMapDictionary['tags'] = tags
+        self.map = MapClass(self.canvas, data=self.data, **self.scenarioMapDictionary)
 
         # Movement has been lost somehow, so reinstate it
         
@@ -114,7 +114,7 @@ class EndingSceneClass():
 
         # This is the player's dot
         spotSizeRadius = 6
-        senarioMapPlayer = Circle(self.map.canvas, -spotSizeRadius, -spotSizeRadius, spotSizeRadius, spotSizeRadius, fill="Lime")
+        scenarioMapPlayer = Circle(self.map.canvas, -spotSizeRadius, -spotSizeRadius, spotSizeRadius, spotSizeRadius, fill="Lime")
         if targetCircleLocation is not None:
             circleLocation = self.map.convertStandardToMapCoordinates(targetCircleLocation[0], targetCircleLocation[1] )
             self.targetObject = MapCircle(self.map, circleLocation, 20, fill=None, outline="Red", width=3, action=self.playerReachesTarget,
@@ -127,7 +127,7 @@ class EndingSceneClass():
         
         # Mac OS is slow with tkinter so player moves farther
         self.map.os_x_adjustment, self.map.os_y_adjustment, _, _ = self.canvas.window.returnMacOSAdjustment()
-        self.map.setCenterObject( senarioMapPlayer, coord[0], coord[1])
+        self.map.setCenterObject( scenarioMapPlayer, coord[0], coord[1])
 
         # For debugging, show where player can travel on the map (takes several minuites)
         showPath = self.dictionary.get('showPath', False)

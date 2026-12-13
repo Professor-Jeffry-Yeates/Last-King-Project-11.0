@@ -27,13 +27,13 @@ class DungeonMapClass():
                size = data.getResource("size")
                scene = EndingSceneClass(canvas, data, *size("scenarioMap"), 
                        finalMessage=size["enterStudent"],
-                       senarioInstructions=size("scenarioInstructions"), 
+                       scenarioInstructions=size("scenarioInstructions"), 
                        returnFunction=returnFunction, showPath=gameSetup.showPath )
     Step 3: Instantiate a scenario class with the scene and the scene to call next. Ex:
-        senarioOne = ScenarioClass(sceneOne, nextScenario=senarioTwo)
+        scenarioOne = ScenarioClass(sceneOne, nextScenario=scenarioTwo)
     Step 4: You may need to do this in reverse order to previous scenes are created before access
     Step 5: Call the first scenario, which then instantiates and runs the scene. Ex:
-        senarioOne.startScene(canvas, data)
+        scenarioOne.startScene(canvas, data)
         canvas.mainloop() 
 
     """
